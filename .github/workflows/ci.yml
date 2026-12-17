@@ -26,6 +26,7 @@ jobs:
       - run: npm ci
       - run: npm run check
       - run: npm run check:contract
+      - run: node --test tests/e2e/staging-smoke.test.mjs
       - run: npm run build
       - working-directory: apps/api
         run: worker-build --release

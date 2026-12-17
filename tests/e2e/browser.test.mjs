@@ -19,6 +19,40 @@ test('responsive storefront, keyboard navigation, cart and checkout', {timeout:4
   await desktop.screenshot({path:screenshotDirectory+'/desktop.png',fullPage:true});
   await desktop.close();
 
+  await test.test('catalog filters, empty results and reset work without JavaScript', async () => {
+    const catalog = await browser.newPage({ viewport: { width: 360, height: 800 }, javaScriptEnabled: false });
+    try {
+      const products = catalog.getByRole('region', { name: 'Daftar produk' });
+      const names = products.getByRole('heading', { level: 3 });
+      const filters = catalog.getByRole('button', { name: 'Tampilkan', exact: true });
+      const response = await catalog.goto(base + '/cari?q=keripik');
+      assert.equal(response.status(), 200);
+      await expect(names).toHaveText(['Keripik Singkong']);
+
+      await catalog.getByLabel('Kategori', { exact: true }).selectOption('minuman');
+      await catalog.getByLabel('Toko', { exact: true }).selectOption('dapur-melati');
+      await catalog.getByLabel('Urutkan', { exact: true }).selectOption('price_desc');
+      await filters.click();
+      await expect(products.getByRole('heading', { name: 'Produk belum ditemukan' })).toBeVisible();
+      await expect(names).toHaveCount(0);
+      assert.equal(new URL(catalog.url()).searchParams.get('q'), 'keripik');
+      await expect(catalog.getByLabel('Kategori', { exact: true })).toHaveValue('minuman');
+      await expect(catalog.getByLabel('Toko', { exact: true })).toHaveValue('dapur-melati');
+      await expect(catalog.getByLabel('Urutkan', { exact: true })).toHaveValue('price_desc');
+
+      await catalog.getByRole('link', { name: 'Bersihkan filter' }).click();
+      await expect(names).toHaveCount(4);
+      assert.equal(new URL(catalog.url()).search, '');
+      await catalog.getByLabel('Toko', { exact: true }).selectOption('dapur-melati');
+      await catalog.getByLabel('Urutkan', { exact: true }).selectOption('price_desc');
+      await filters.click();
+      await expect(names).toHaveText(['Kopi Bubuk Desa', 'Keripik Singkong']);
+      assert.equal(await catalog.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true);
+    } finally {
+      await catalog.close();
+    }
+  });
+
   const page = await browser.newPage({viewport:{width:360,height:800},isMobile:true,hasTouch:true});
   const scriptErrors = [];
   page.on('pageerror',(error) => { scriptErrors.push(error.message); console.error('Browser error:',error.message); });
