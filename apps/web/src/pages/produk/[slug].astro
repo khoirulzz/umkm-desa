@@ -1,0 +1,42 @@
+---
+import { BadgeCheck, Store as StoreIcon, Truck } from '@lucide/astro';
+import type { ProductDetail } from '@pasar-desa/api-client';
+import Site from '../../layouts/Site.astro';
+import Status from '../../components/Status.astro';
+import Buy from '../../islands/Buy.svelte';
+import { load, isDemo, siteOrigin } from '../../lib/server';
+const result = await load<ProductDetail>(Astro.request,'/catalog/products/'+encodeURIComponent(Astro.params.slug ?? ''));
+const item = result.data;
+if (!item) Astro.response.status = result.status;
+const absolute = (path: string) => new URL(path,siteOrigin(Astro.url)).href;
+const canonical = absolute(Astro.url.pathname);
+const schema = item ? [
+  {'@context':'https://schema.org','@type':'Product',name:item.name,description:item.description,
+    ...(item.images.length ? {image:item.images.map((image) => absolute(image.url))} : {}),
+    offers:item.variants.map((variant) => ({'@type':'Offer',name:variant.label,priceCurrency:'IDR',price:variant.price_idr,
+      availability:'https://schema.org/'+(variant.stock > 0 ? 'InStock' : 'OutOfStock'),url:canonical,seller:{'@type':'Organization',name:item.store_name}}))},
+  {'@context':'https://schema.org','@type':'BreadcrumbList',itemListElement:[
+    {'@type':'ListItem',position:1,name:'Beranda',item:absolute('/')},
+    {'@type':'ListItem',position:2,name:item.category_name,item:absolute('/kategori/'+item.category_slug)},
+    {'@type':'ListItem',position:3,name:item.name,item:canonical},
+  ]},
+] : undefined;
+---
+<Site title={item?.name ?? 'Produk tidak tersedia'} description={item?.description.slice(0,170)} image={item?.image} schema={schema} index={Boolean(item)} demo={isDemo()} compact>
+  {!item ? <Status status={result.status} /> : <div class="container-page py-5 md:py-8">
+    <nav class="crumbs" aria-label="Jejak halaman"><a href="/">Beranda</a><span aria-hidden="true">/</span><a href={'/kategori/'+item.category_slug}>{item.category_name}</a><span aria-hidden="true">/</span><span aria-current="page">{item.name}</span></nav>
+    <Buy item={item} canonical={canonical} client:load>
+      <section class="panel">
+        <p class="chip"><BadgeCheck size={15} aria-hidden="true" /> UMKM terverifikasi</p>
+        <h2 class="mt-2"><a class="quiet-link text-base!" href={'/toko/'+item.store_slug}>{item.store_name}</a></h2>
+        <p class="muted">{item.store.public_location}</p>
+        <div class="mt-3 grid gap-2 text-sm">
+          {item.store.pickup === 1 && <p class="flex items-center gap-2"><StoreIcon size={18} aria-hidden="true" /> Ambil sendiri di toko</p>}
+          {item.store.delivery === 1 && <p class="flex items-center gap-2"><Truck size={18} aria-hidden="true" /> Antar lokal, cek area saat checkout</p>}
+        </div>
+      </section>
+      <section><h2 class="mb-2">Deskripsi</h2><p class="text-wrap whitespace-pre-line leading-relaxed">{item.description}</p></section>
+      <a class="quiet-link" href={'/bantuan?jenis=product&target='+encodeURIComponent(item.id)}>Laporkan produk</a>
+    </Buy>
+  </div>}
+</Site>

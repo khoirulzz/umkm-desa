@@ -1,0 +1,8 @@
+[workspace]
+resolver = "2"
+members = ["apps/api", "crates/domain", "crates/application", "crates/contracts"]
+
+[profile.release]
+lto = true
+opt-level = "s"
+codegen-units = 1

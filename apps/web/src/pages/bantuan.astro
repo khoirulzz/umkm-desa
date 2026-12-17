@@ -1,0 +1,28 @@
+---
+import Site from '../layouts/Site.astro';
+import Report from '../islands/Report.svelte';
+import { isDemo, load, loginUrl, supportUrl } from '../lib/server';
+const kind = Astro.url.searchParams.get('jenis');
+const target = Astro.url.searchParams.get('target');
+const valid = Boolean(kind && ['product','store','order'].includes(kind) && target && /^[a-z0-9_-]{1,80}$/i.test(target));
+const user = await load(Astro.request,'/me',true);
+const support = supportUrl();
+Astro.response.headers.set('Cache-Control','private, no-store');
+---
+<Site title="Bantuan" privatePage={valid} demo={isDemo()}>
+  <div class="container-page py-6 md:py-9"><h1 class="mb-4">Bantuan dan pengaduan</h1>
+    <div class="stack max-w-2xl">
+      <section class="panel prose-page"><h2>Kendala pesanan</h2>
+        <p>Sebutkan nomor pesanan dan kendala yang kamu alami. Untuk pesanan yang masih menunggu konfirmasi, pembatalan tersedia di detail pesanan.</p>
+        <p>Pengelola menangani sengketa dan pengembalian dana secara manual setelah memeriksa laporan serta bukti pendukung.</p>
+        <a class="quiet-link" href="/akun/pesanan">Buka pesanan</a>
+        {support && <a class="quiet-link ml-3" href={support}>Hubungi pengelola</a>}
+      </section>
+      <section class="panel"><h2 class="mb-2">Kirim laporan</h2><p class="muted mb-4">Ceritakan masalah yang perlu ditangani. Simpan nomor laporan untuk tindak lanjut.</p>
+        {user.status === 200 ? <Report kind={valid ? kind! : 'general'} target={valid ? target : null} client:load />
+          : user.status === 401 ? <a class="button" href={loginUrl(Astro.url.pathname+Astro.url.search)}>Masuk untuk melapor</a>
+          : <p class="notice">Layanan laporan sedang tidak tersedia. Coba lagi dalam beberapa saat.</p>}
+      </section>
+    </div>
+  </div>
+</Site>

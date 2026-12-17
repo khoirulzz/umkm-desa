@@ -1,0 +1,66 @@
+---
+import type { Area, Category, Order, OrderSummary, SellerProduct, SellerStore, User } from '@pasar-desa/api-client';
+import Workspace from '../../layouts/Workspace.astro';
+import Status from '../../components/Status.astro';
+import OrderList from '../../components/OrderList.astro';
+import OrderDetail from '../../islands/OrderDetail.svelte';
+import ProductEditor from '../../islands/ProductEditor.svelte';
+import StoreForm from '../../islands/StoreForm.svelte';
+import { load, loginUrl } from '../../lib/server';
+import { money, productStatus } from '../../lib/browser';
+const [user,store] = await Promise.all([load<User>(Astro.request,'/me',true),load<SellerStore|null>(Astro.request,'/me/store',true)]);
+if (user.status === 401) return Astro.redirect(loginUrl(Astro.url.pathname+Astro.url.search));
+if (user.data && store.status === 200 && !['active','suspended'].includes(store.data?.status ?? '')) return Astro.redirect('/akun/pengajuan-toko');
+const [section,id,...rest] = (Astro.params.path ?? '').split('/');
+const titles: Record<string,string> = {'':'Kelola toko',produk:id==='baru' ? 'Tambah produk' : id ? 'Edit produk' : 'Produk toko',pesanan:id ? 'Detail pesanan' : 'Pesanan toko',laporan:'Laporan penjualan',toko:'Profil dan layanan toko'};
+const title = titles[section];
+const suspended = store.data?.status === 'suspended';
+const [summary,products,product,categories,order,orders,areas] = await Promise.all([
+  ['', 'laporan'].includes(section) ? load<Record<string,number>>(Astro.request,'/seller/summary'+Astro.url.search,true) : null,
+  section==='produk' && !id ? load<SellerProduct[]>(Astro.request,'/seller/products'+Astro.url.search,true) : null,
+  section==='produk' && id && id!=='baru' ? load<SellerProduct>(Astro.request,'/seller/products/'+encodeURIComponent(id),true) : null,
+  section==='produk' && id ? load<Category[]>(Astro.request,'/catalog/categories') : null,
+  section==='pesanan' && id ? load<Order>(Astro.request,'/seller/orders/'+encodeURIComponent(id),true) : null,
+  section==='pesanan' && !id || section==='' ? load<OrderSummary[]>(Astro.request,'/seller/orders'+(section==='' ? '?status=pending&limit=5' : Astro.url.search),true) : null,
+  section==='toko' ? load<Area[]>(Astro.request,'/catalog/areas') : null,
+]);
+const failed = [user,store,summary,products,product,categories,order,orders,areas].find((result) => result && result.status !== 200);
+const status = !title || rest.length || (id && !['produk','pesanan'].includes(section)) || (suspended && id==='baru') ? 404 : failed?.status ?? 200;
+if (status !== 200) Astro.response.status = status;
+const next = new URL(Astro.url);
+if (products?.cursor) next.searchParams.set('cursor',products.cursor);
+const stats = summary?.data;
+---
+<Workspace title={title ?? 'Kelola toko'} area="jual">
+  {status !== 200 ? <Status status={status} /> : <>
+    {suspended && <p class="notice notice-error mb-4">Toko ditangguhkan. {store.data?.reason} <a class="quiet-link" href="/bantuan">Bantuan</a></p>}
+    {section==='' && stats && <div class="stack">
+      <section class="panel"><h2>{store.data?.name}</h2><p class="mt-2">{stats.pending} pesanan baru menunggu konfirmasi.</p><a class="button mt-3" href="/jual/pesanan?status=pending">Lihat pesanan</a></section>
+      <div class="stats-grid">{[['Dalam proses',stats.processing],['Produk aktif',stats.products],['Stok menipis',stats.low_stock]].map(([label,value]) => <p class="panel"><strong class="price block text-xl">{value}</strong><span class="muted">{label}</span></p>)}</div>
+      {!suspended && <a class="button w-fit" href="/jual/produk/baru">Tambah produk</a>}
+      {Boolean(orders?.data?.length) && <section class="panel"><h2>Pesanan perlu diproses</h2>{orders?.data?.map((row) => <div class="list-row"><p class="muted text-wrap">{row.order_number} · {money(row.total_idr)}</p><a class="quiet-link" href={'/jual/pesanan/'+row.id}>Lihat dan konfirmasi</a></div>)}</section>}
+    </div>}
+    {section==='produk' && id && <ProductEditor initial={product?.data ?? null} categories={categories?.data ?? []} readOnly={suspended} client:load />}
+    {section==='produk' && !id && <div class="stack">
+      {!suspended && <a class="button w-fit" href="/jual/produk/baru">Tambah produk</a>}
+      <form class="form-actions items-end" action="/jual/produk"><label class="field">Status produk<select name="status">
+        <option value="">Semua status</option>{Object.entries(productStatus).map(([key,label]) => <option value={key} selected={Astro.url.searchParams.get('status')===key}>{label}</option>)}
+      </select></label><button class="button button-secondary" type="submit">Tampilkan</button></form>
+      <section class="panel">{products?.data?.length ? products.data.map((row) => <article class="list-row">
+        <div><h2 class="text-base!">{row.name}</h2><p class="muted">{productStatus[row.status]} · Stok {row.stock}{row.price_idr ? ' · '+money(row.price_idr) : ''}</p></div>
+        <a class="quiet-link" href={'/jual/produk/'+row.id}>{suspended ? 'Lihat' : 'Edit'}</a>
+      </article>) : <p>Belum ada produk.</p>}</section>
+      {products?.cursor && <a class="button button-secondary w-fit" href={next.pathname+next.search}>Berikutnya</a>}
+    </div>}
+    {section==='pesanan' && order?.data && <OrderDetail initial={order.data} seller client:load />}
+    {section==='pesanan' && !id && <OrderList orders={orders?.data ?? []} cursor={orders?.cursor} seller />}
+    {section==='toko' && <StoreForm store={store.data ?? null} areas={areas?.data ?? []} editing={!suspended} client:load />}
+    {section==='laporan' && stats && <div class="stack">
+      <nav class="form-actions" aria-label="Periode">{[['day','Hari ini'],['week','7 hari'],['month','30 hari']].map(([key,label]) =>
+        <a class:list={['button',(Astro.url.searchParams.get('period') ?? 'month')!==key && 'button-secondary']} href={'?period='+key}>{label}</a>)}</nav>
+      <div class="stats-grid"><p class="panel"><strong class="price block text-xl">{stats.completed}</strong> Pesanan selesai</p>
+      <p class="panel"><strong class="price block text-xl">{money(stats.sales_idr)}</strong> Omzet tunai</p></div>
+      <p class="muted">Omzet dihitung dari pembayaran tunai yang sudah dikonfirmasi selama periode terpilih.</p>
+    </div>}
+  </>}
+</Workspace>

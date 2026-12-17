@@ -1,0 +1,19 @@
+---
+import { Store as StoreIcon, MapPin, ArrowUpRight, BadgeCheck } from '@lucide/astro';
+import type { Store } from '@pasar-desa/api-client';
+const { store } = Astro.props as {store:Store};
+---
+<article class="panel">
+  <div class="flex min-w-0 items-start gap-3">
+    <span class="grid size-10 shrink-0 place-items-center rounded-lg bg-primary-soft text-primary"><StoreIcon size={20} aria-hidden="true" /></span>
+    <div class="min-w-0">
+      <h3 class="text-wrap"><a class="hover:underline" href={'/toko/'+store.slug}>{store.name}</a></h3>
+      <p class="muted mt-0.5 flex items-start gap-1.5"><MapPin size={15} class="mt-1 shrink-0" aria-hidden="true" />{store.public_location}</p>
+    </div>
+  </div>
+  <p class="mt-3 line-clamp-2 text-sm text-muted">{store.description}</p>
+  <div class="mt-3 flex flex-wrap items-center justify-between gap-2">
+    <span class="chip"><BadgeCheck size={14} aria-hidden="true" /> UMKM terverifikasi</span>
+    <a href={'/toko/'+store.slug} class="quiet-link">Lihat toko <ArrowUpRight size={14} aria-hidden="true" /></a>
+  </div>
+</article>

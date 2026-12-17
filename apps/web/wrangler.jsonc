@@ -1,0 +1,13 @@
+{
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  "name": "pasar-web-local",
+  "main": "@astrojs/cloudflare/entrypoints/server",
+  "compatibility_date": "2026-12-15",
+  "compatibility_flags": ["nodejs_compat"],
+  "assets": { "binding": "ASSETS" },
+  "services": [{ "binding": "MARKET_API", "service": "pasar-api-local" }],
+  "vars": { "ENVIRONMENT": "local" },
+  "observability": { "enabled": true, "traces": { "enabled": true } },
+  "workers_dev": false,
+  "preview_urls": false
+}

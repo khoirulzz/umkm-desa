@@ -1,0 +1,15 @@
+# Generate an independent random value for each environment.
+QUOTE_SIGNING_KEY=
+# Required for Firebase Authentication.
+IDENTITY_ISSUER=
+IDENTITY_AUDIENCE=
+FIREBASE_API_KEY=
+FIREBASE_AUTH_DOMAIN=
+# Set these after the relevant operator decisions.
+APP_ORIGIN=
+MEDIA_BASE_URL=
+SID_URL=
+SUPPORT_URL=
+CONFIRM_MINUTES=
+
+ANALYTICS_ENABLED=

@@ -1,0 +1,34 @@
+---
+import type { Store } from '@pasar-desa/api-client';
+import Site from '../../layouts/Site.astro';
+import StoreCard from '../../components/StoreCard.astro';
+import Status from '../../components/Status.astro';
+import { isDemo, load } from '../../lib/server';
+const q = (Astro.url.searchParams.get('q') ?? '').trim().slice(0,80);
+const search = new URLSearchParams({limit:'20'});
+if (q) search.set('q',q);
+const current = Astro.url.searchParams.get('cursor');
+if (current) search.set('cursor',current);
+const stores = await load<Store[]>(Astro.request,'/catalog/stores?'+search);
+if (stores.status !== 200) Astro.response.status = stores.status;
+const next = new URL(Astro.url);
+if (stores.cursor) next.searchParams.set('cursor',stores.cursor);
+const first = q ? '/toko?q='+encodeURIComponent(q) : '/toko';
+---
+<Site title="Toko UMKM" demo={isDemo()} index={!Astro.url.search}>
+  {stores.status !== 200 ? <Status status={503} /> : <div class="container-page py-5 md:py-8">
+    <nav class="crumbs" aria-label="Jejak halaman"><a href="/">Beranda</a><span aria-hidden="true">/</span><span aria-current="page">Toko</span></nav>
+    <h1>Toko UMKM</h1>
+    <form action="/toko" class="my-5 flex max-w-xl flex-wrap items-end gap-2" role="search">
+      <label class="field flex-1">Cari toko<input type="search" name="q" value={q} maxlength="80" /></label>
+      <button class="button" type="submit">Cari</button>
+      {q && <a href="/toko" class="quiet-link">Bersihkan</a>}
+    </form>
+    {stores.data?.length ? <div class="grid gap-3 md:grid-cols-2 lg:grid-cols-3">{stores.data.map((store) => <StoreCard store={store} />)}</div>
+      : <p class="panel">{q ? 'Toko dengan nama tersebut belum ditemukan.' : 'Belum ada toko yang terverifikasi.'}</p>}
+    {(stores.cursor || current) && <div class="mt-4 flex flex-wrap gap-2">
+      {current && <a class="button button-secondary" href={first}>Halaman awal</a>}
+      {stores.cursor && <a class="button button-secondary" href={next.pathname+next.search}>Berikutnya</a>}
+    </div>}
+  </div>}
+</Site>

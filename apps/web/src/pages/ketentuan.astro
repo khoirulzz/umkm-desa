@@ -1,0 +1,14 @@
+---
+export const prerender = true;
+import Site from '../layouts/Site.astro';
+---
+<Site title="Ketentuan" index={false}>
+  <article class="container-page py-7 md:py-10"><div class="prose-page max-w-2xl">
+    <h1>Ketentuan penggunaan</h1>
+    <p class="notice">Draf untuk peninjauan pengelola. Persetujuan operator diperlukan sebelum rilis.</p>
+    <h2>Pemesanan dan pembayaran</h2><p>Toko mengonfirmasi ketersediaan pesanan. Bayar tunai saat barang diserahkan. Pembeli dapat membatalkan pesanan sebelum diterima toko.</p>
+    <h2>Produk dan informasi yang dilarang</h2><p>Penjual wajib mengikuti hukum dan menyampaikan informasi yang benar. Barang ilegal, barang palsu, dan konten yang melanggar hak orang lain dapat dimoderasi.</p>
+    <h2>Keluhan dan pengembalian dana</h2><p>Laporkan kendala dengan nomor pesanan. Pengelola menilai bukti dan mencatat penyelesaian untuk setiap kasus.</p>
+    <a class="quiet-link" href="/bantuan">Kirim pengaduan</a>
+  </div></article>
+</Site>

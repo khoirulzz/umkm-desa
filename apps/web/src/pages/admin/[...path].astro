@@ -1,0 +1,75 @@
+---
+import type { User } from '@pasar-desa/api-client';
+import Workspace from '../../layouts/Workspace.astro';
+import Status from '../../components/Status.astro';
+import AdminActions from '../../islands/AdminActions.svelte';
+import { load, loginUrl } from '../../lib/server';
+import { dateTime, money, productStatus, storeStatus } from '../../lib/browser';
+const user = await load<User>(Astro.request,'/me',true);
+if (user.status === 401) return Astro.redirect(loginUrl(Astro.url.pathname+Astro.url.search));
+const section = Astro.params.path ?? '';
+const routes = {
+  '': ['Ringkasan pengelola','summary'],verifikasi:['Verifikasi toko','store-applications'],toko:['Toko','stores'],
+  produk:['Moderasi produk','products'],kategori:['Kategori','categories'],wilayah:['Wilayah layanan','areas'],
+  laporan:['Pengaduan','reports'],audit:['Log audit','audit'],
+};
+const route = routes[section as keyof typeof routes];
+type Row = {id:string;name?:string;description?:string;status?:string;version?:number;active?:number;reason?:string;sort_order?:number;
+  slug?:string;public_location?:string;store_name?:string;target_type?:string;target_id?:string;resolution?:string;
+  action?:string;created_at?:string;actor_id?:string;entity_id?:string;entity_type?:string;request_id?:string};
+type Review = { name:string;description:string;public_location:string;pickup:number;pickup_instructions:string|null;
+  areas:{name:string;fee_idr:number}[];reviews:{decision:string;reason:string|null;created_at:string}[]};
+const selected = Astro.url.searchParams.get('toko');
+const [list,summary,review,analytics] = await Promise.all([
+  route && section && user.data?.admin ? load<Row[]>(Astro.request,'/admin/'+route[1]+Astro.url.search,true) : null,
+  section === '' && user.data?.admin ? load<Record<string,number>>(Astro.request,'/admin/summary',true) : null,
+  selected && ['toko','verifikasi'].includes(section) && user.data?.admin ? load<Review>(Astro.request,'/admin/store-applications/'+encodeURIComponent(selected),true) : null,
+  section === '' && user.data?.admin ? load<{event:string;count:number}[]>(Astro.request,'/admin/analytics',true) : null,
+]);
+const status = user.status !== 200 ? user.status : !user.data?.admin ? 403 : !route ? 404 : list?.status ?? summary?.status ?? 200;
+if (status !== 200) Astro.response.status = status;
+const next = new URL(Astro.url);
+if (list?.cursor) next.searchParams.set('cursor',list.cursor);
+const eventLabels: Record<string,string> = {catalog_view:'Katalog dibuka',product_view:'Detail produk dibuka',cart_add:'Produk masuk keranjang',checkout_start:'Checkout dimulai',order_created:'Pesanan dibuat',order_completed:'Pesanan selesai',seller_application_submitted:'Pengajuan toko',product_published:'Produk diterbitkan'};
+const labels = {open:'Terbuka',reviewing:'Sedang ditinjau',resolved:'Selesai'};
+const targetLabels = {store:'Toko',product:'Produk',order:'Pesanan',general:'Umum'};
+---
+<Workspace title={route?.[0] ?? 'Pengelola'} area="admin">
+  {status !== 200 ? <Status status={status} /> : summary?.data ? <div class="stack">
+    <div class="panel"><h2>{summary.data.pending} pengajuan menunggu verifikasi</h2><a class="button mt-3" href="/admin/verifikasi">Tinjau pengajuan</a></div>
+    <div class="stats-grid">{[['Toko aktif',summary.data.stores],['Produk aktif',summary.data.products],['Laporan terbuka',summary.data.reports],['Pesanan berjalan',summary.data.processing],['Omzet tunai',money(summary.data.sales_idr)]].map(([label,value]) => <p class="panel"><strong class="price block text-xl">{value}</strong><span class="muted">{label}</span></p>)}</div>
+    {Boolean(analytics?.data?.length) && <section class="panel">
+      <h2>Aktivitas 30 hari</h2>
+      {analytics?.data?.map((row) => <p class="list-row"><span>{eventLabels[row.event]}</span><strong>{row.count}</strong></p>)}
+    </section>}
+  </div> : <div class="stack">
+    {['kategori','wilayah'].includes(section) && <section class="panel"><h2 class="mb-3">{section==='kategori' ? 'Tambah kategori' : 'Tambah wilayah'}</h2><AdminActions section={section} client:load /></section>}
+    {review?.data && <section class="panel stack">
+      <div><h2>{review.data.name}</h2><p class="muted mt-1">{review.data.public_location}</p><p class="mt-2">{review.data.description}</p></div>
+      {review.data.pickup===1 && <p class="muted">Ambil sendiri · {review.data.pickup_instructions}</p>}
+      {review.data.areas.map((area) => <p class="muted">{area.name} · {money(area.fee_idr)}</p>)}
+      <h3>Riwayat verifikasi</h3>
+      {review.data.reviews.length ? review.data.reviews.map((item) => <p class="muted">{dateTime(item.created_at)} · {item.decision} {item.reason}</p>) : <p class="muted">Belum ada keputusan.</p>}
+    </section>}
+    <section class="panel">
+      {list?.data?.length ? list.data.map((row) => <article class="list-row">
+        <div class="max-w-full min-w-0">
+          <h2 class="text-base!">{row.name ?? (section === 'audit' ? row.action : targetLabels[row.target_type as keyof typeof targetLabels] ?? 'Pengaduan')}</h2>
+          {row.status && <span class="chip mt-1">{storeStatus[row.status] ?? productStatus[row.status] ?? labels[row.status as keyof typeof labels] ?? row.status}</span>}
+          {row.active !== undefined && <span class="chip mt-1">{row.active ? 'Aktif' : 'Nonaktif'}</span>}
+          {row.description && <p class="muted text-wrap mt-2 whitespace-pre-line">{row.description}</p>}
+          {row.public_location && <p class="muted mt-1">{row.public_location}</p>}
+          {row.reason && <p class="muted text-wrap mt-1">{row.reason}</p>}
+          {row.resolution && <p class="muted text-wrap mt-1">{row.resolution}</p>}
+          {row.target_id && <p class="muted text-wrap mt-1">Referensi · {row.target_id}</p>}
+          {row.request_id && <p class="muted text-wrap mt-1">Aktor · {row.actor_id}<br />Entitas · {row.entity_type} {row.entity_id}<br />ID permintaan · {row.request_id}</p>}
+          {row.created_at && <time class="muted mt-1 block" datetime={row.created_at}>{dateTime(row.created_at)}</time>}
+          {['verifikasi','toko'].includes(section) && <a class="quiet-link" href={'?toko='+encodeURIComponent(row.id)}>Lihat pengajuan</a>}
+          {section==='produk' && row.status==='published' && <a class="quiet-link" href={'/produk/'+row.slug}>Lihat di katalog</a>}
+        </div>
+        {section!=='audit' && <AdminActions section={section} entry={row} client:visible />}
+      </article>) : <p>Belum ada data.</p>}
+    </section>
+    {list?.cursor && <a class="button button-secondary w-fit" href={next.pathname+next.search}>Berikutnya</a>}
+  </div>}
+</Workspace>

@@ -1,0 +1,14 @@
+---
+export const prerender = true;
+import Site from '../layouts/Site.astro';
+---
+<Site title="Privasi" index={false}>
+  <article class="container-page py-7 md:py-10"><div class="prose-page max-w-2xl">
+    <h1>Kebijakan privasi</h1>
+    <p class="notice">Draf untuk peninjauan pengelola. Persetujuan operator diperlukan sebelum penggunaan dengan data nyata.</p>
+    <h2>Data yang dipakai</h2><p>Akun menyimpan nama dan nomor telepon yang kamu berikan. Penyedia identitas menangani proses masuk. Untuk pesanan, toko menerima kontak penerima dan alamat bila kamu memilih pengantaran.</p>
+    <h2>Tujuan penyimpanan</h2><p>Data pesanan digunakan untuk penyerahan barang, riwayat pembayaran tunai, dan penanganan pengaduan. Perangkat menyimpan isi keranjang dan cookie sesi.</p>
+    <h2>Permintaan terkait data</h2><p>Gunakan halaman bantuan untuk meminta akses atau koreksi. Ketentuan retensi dan penghapusan ditetapkan oleh operator sebelum rilis.</p>
+    <a class="quiet-link" href="/bantuan">Hubungi bantuan</a>
+  </div></article>
+</Site>

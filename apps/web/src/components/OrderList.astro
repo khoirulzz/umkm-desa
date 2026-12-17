@@ -1,0 +1,29 @@
+---
+import type { OrderSummary } from '@pasar-desa/api-client';
+import { dateTime, money, orderStatus } from '../lib/browser';
+const { orders, cursor, seller = false } = Astro.props as {orders:OrderSummary[];cursor?:string | null;seller?:boolean};
+const scope = seller ? '/jual/pesanan' : '/akun/pesanan';
+const filters = seller ? [['','Semua'],['pending','Baru'],['active','Berjalan'],['completed','Selesai'],['closed','Lainnya']]
+  : [['','Semua'],['active','Berjalan'],['completed','Selesai'],['closed','Dibatalkan']];
+const next = new URL(Astro.url);
+if (cursor) next.searchParams.set('cursor',cursor);
+const current = Astro.url.searchParams.get('status') ?? '';
+---
+<div class="stack">
+  <nav class="form-actions" aria-label="Filter pesanan">
+    {filters.map(([id,label]) => <a href={scope+(id ? '?status='+id : '')} class:list={['button', current!==id && 'button-secondary']} aria-current={current===id ? 'page' : undefined}>{label}</a>)}
+  </nav>
+  {orders.length ? <div class="panel">
+    {orders.map((order) => <article class="list-row">
+      <div class="min-w-0"><h2 class="text-base!">{seller ? order.item_count+' jenis barang' : order.store_name_snapshot}</h2>
+        <p class="muted text-wrap">{order.order_number} · {dateTime(order.created_at)}</p>
+        <p class="chip mt-1">{orderStatus[order.status]}</p>
+      </div>
+      <div><p class="price">{money(order.total_idr)}</p><a class="quiet-link" href={scope+'/'+order.id}>Lihat pesanan</a></div>
+    </article>)}
+  </div> : <p class="panel">Belum ada pesanan.</p>}
+  {(cursor || Astro.url.searchParams.has('cursor')) && <nav class="form-actions" aria-label="Halaman pesanan">
+    {Astro.url.searchParams.has('cursor') && <a class="button button-secondary" href={scope+(current ? '?status='+current : '')}>Halaman awal</a>}
+    {cursor && <a class="button button-secondary" href={next.pathname+next.search}>Berikutnya</a>}
+  </nav>}
+</div>

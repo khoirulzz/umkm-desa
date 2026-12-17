@@ -1,0 +1,22 @@
+---
+import Site from './Site.astro';
+import { isDemo } from '../lib/server';
+const { title, area = 'akun' } = Astro.props as {title:string;area?:'akun'|'jual'|'admin'};
+const menus = {
+  akun:[['/akun','Profil'],['/akun/pesanan','Pesanan'],['/akun/notifikasi','Notifikasi'],['/akun/pengajuan-toko','Mulai berjualan']],
+  jual:[['/jual','Beranda'],['/jual/produk','Produk'],['/jual/pesanan','Pesanan'],['/jual/laporan','Laporan'],['/jual/toko','Toko']],
+  admin:[['/admin','Ringkasan'],['/admin/verifikasi','Verifikasi'],['/admin/toko','Toko'],['/admin/produk','Produk'],['/admin/kategori','Kategori'],['/admin/wilayah','Wilayah'],['/admin/laporan','Pengaduan'],['/admin/audit','Audit']],
+};
+const current = menus[area].filter(([href]) => Astro.url.pathname === href || Astro.url.pathname.startsWith(href+'/')).at(-1)?.[0];
+---
+<Site title={title} privatePage compact={area !== 'akun'} demo={isDemo()}>
+  <div class="container-page py-5 md:py-8">
+    <div class="dashboard-grid">
+      <nav aria-label={area === 'admin' ? 'Pengelola' : area === 'jual' ? 'Penjual' : 'Akun'} class="dashboard-nav">
+        {menus[area].map(([href,label]) => <a href={href} aria-current={href === current ? 'page' : undefined}>{label}</a>)}
+        {area !== 'akun' && <a href="/">Kembali belanja</a>}
+      </nav>
+      <section class="min-w-0"><h1 class="mb-5">{title}</h1><slot /></section>
+    </div>
+  </div>
+</Site>

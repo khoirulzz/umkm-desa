@@ -1,0 +1,17 @@
+---
+import Site from '../layouts/Site.astro';
+import Status from '../components/Status.astro';
+import Checkout from '../islands/Checkout.svelte';
+import type { User } from '@pasar-desa/api-client';
+import { load, isDemo, loginUrl } from '../lib/server';
+const profile = await load<User>(Astro.request,'/me',true);
+if (profile.status === 401) return Astro.redirect(loginUrl(Astro.url.pathname+Astro.url.search));
+if (!profile.data) Astro.response.status = profile.status;
+---
+<Site title="Checkout" privatePage compact demo={isDemo()}>
+  {profile.data ? <div class="container-page py-5 md:py-8">
+    <a class="quiet-link mb-3" href="/keranjang">Kembali ke keranjang</a>
+    <h1 class="mb-4">Checkout</h1>
+    <Checkout profile={profile.data} client:load />
+  </div> : <Status status={profile.status} />}
+</Site>

@@ -1,0 +1,30 @@
+{
+  "name": "@pasar-desa/web",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "astro build",
+    "check": "astro check && svelte-check --tsconfig ./tsconfig.json"
+  },
+  "dependencies": {
+    "@astrojs/cloudflare": "14.4.11",
+    "@astrojs/svelte": "9.1.7",
+    "@fontsource-variable/plus-jakarta-sans": "5.3.1",
+    "@lucide/astro": "1.94.0",
+    "@lucide/svelte": "1.94.0",
+    "@pasar-desa/api-client": "*",
+    "astro": "7.5.2",
+    "firebase": "13.5.1",
+    "svelte": "5.61.1",
+    "tailwindcss": "4.3.5"
+  },
+  "devDependencies": {
+    "@astrojs/check": "0.9.9",
+    "@astrojs/language-server": "2.16.7",
+    "@cloudflare/workers-types": "5.20261210.1",
+    "@tailwindcss/postcss": "4.3.5",
+    "svelte-check": "4.8.1",
+    "typescript": "5.9.3",
+    "vite": "8.4.4"
+  }
+}

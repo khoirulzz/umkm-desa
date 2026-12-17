@@ -1,0 +1,19 @@
+# Operasi dan pemeriksaan pilot
+
+## Staging
+
+Buat dua Worker, D1, bucket R2 karantina dan bucket R2 publik khusus staging. Gunakan project Firebase uji dengan Google dan tautan email, aktifkan domain aplikasi dan URL callback yang sesuai, lalu uji pemulihan akun. Pasang Cloudflare Access pada web staging. Worker API hanya dapat dipanggil lewat `MARKET_API`.
+
+Konfigurasi lokal tercantum dalam `apps/api/wrangler.toml` dan `apps/web/wrangler.jsonc`. Buat konfigurasi Wrangler khusus lingkungan dengan nama resource aktual. Pertahankan nama binding. Tetapkan `APP_ORIGIN`, `ENVIRONMENT`, `VILLAGE_SLUG`, `MEDIA_BASE_URL`, identitas Firebase, dan kanal SID/bantuan yang disetujui. Gunakan Cloudflare Worker Secrets untuk `QUOTE_SIGNING_KEY`. Untuk produksi, deploy API sebelum web. Untuk Astro, deploy dari konfigurasi hasil build adapter dan pastikan aset statis terikat pada konfigurasi tersebut. Simpan konfigurasi dan secret produksi lewat akses operator yang sesuai.
+
+Lakukan migrasi additive lebih dahulu. Aktifkan hitungan kunjungan dan aktivitas browser melalui `ANALYTICS_ENABLED=true` setelah memeriksa kuota tulis. Hitungan pesanan, pengajuan toko, dan penerbitan produk dicatat bersama transaksi D1. Jalankan smoke test kesehatan, akses publik dan privat, konkurensi, expiry yang dipicu Cron, gambar dan output HTML. Jalankan benchmark CPU serta kuota D1/R2 dengan volume pilot. Ukur Web Vitals di perangkat nyata, lalu tetapkan ambang observabilitas error, backlog, storage, dan kuota. Seluruh tindakan pada tahap ini memakai data fiktif.
+
+## Pemulihan
+
+Simpan tanda Time Travel D1 sebelum migrasi dan catat versi Worker yang cocok dengan skema. Simpan ekspor D1 terenkripsi dengan retensi yang disetujui pengelola. Simpan inventaris serta salinan objek R2 secara terpisah. Pada staging, pulihkan salinan, cek jumlah pesanan dan nilai tunai, lalu cek relasi item, mutasi stok, dan objek media.
+
+Untuk masalah aplikasi, rollback versi Worker yang kompatibel dengan skema. Untuk masalah data, hentikan perubahan, ambil ekspor keadaan terkini, tentukan selisih transaksi, dan minta persetujuan operator sebelum restore. Setelah restore, rekonsiliasi pesanan dan stok menggunakan ID pesanan, riwayat transisi, mutasi stok, dan idempotency key.
+
+## Pilot dan rilis
+
+Selesaikan keputusan legal, domain, pemilik operasional, metode verifikasi, retensi, ongkir dan kontak bantuan sebelum mengumpulkan data nyata. Setelah uji pengguna, periksa WCAG, waktu muat ponsel, SEO, backup/restore, dan rollback. Sambungkan tautan SID setelah pemilik proyek menyetujui rilis.

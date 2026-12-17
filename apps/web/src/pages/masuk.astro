@@ -1,0 +1,22 @@
+---
+import Site from '../layouts/Site.astro';
+import Login from '../islands/Login.svelte';
+import { load, isDemo, loginUrl, safeReturn, type PublicConfig } from '../lib/server';
+const redirect = safeReturn(Astro.url.searchParams.get('lanjut'));
+const [profile,config] = await Promise.all([load(Astro.request,'/me',true),load<PublicConfig>(Astro.request,'/config')]);
+const hasCode = Astro.url.searchParams.has('oobCode');
+if (profile.status === 200 && !hasCode) return Astro.redirect(redirect);
+if (config.status !== 200) Astro.response.status = 503;
+---
+<Site title="Masuk" privatePage compact demo={isDemo()}>
+  <div class="container-page py-6 md:py-10">
+    <section class="panel mx-auto max-w-lg">
+      <h1>Masuk ke Pasar Desa</h1>
+      <p class="muted mt-2">Masuk agar pesananmu bisa dilacak.</p>
+      {config.data?.identity
+        ? <Login config={config.data.identity} next={redirect} returnPath={loginUrl(redirect)} client:load />
+        : <p class="notice mt-4">Layanan masuk belum tersedia di lingkungan ini. Katalog tetap dapat dibuka.</p>}
+      <a class="quiet-link mt-3" href="/produk">Kembali ke katalog</a>
+    </section>
+  </div>
+</Site>

@@ -1,0 +1,683 @@
+openapi: 3.1.0
+info:
+  title: Pasar Desa Lambanggelun
+  version: 1.0.0
+servers:
+  - url: /api/v1
+paths:
+  /analytics/events:
+    post:
+      summary: Catat aktivitas publik secara agregat
+      x-actor: public
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json: {"schema": {"$ref": "#/components/schemas/Event"}}
+      responses:
+        "200": {"description": "Berhasil", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Data"}}}}
+        default: {"$ref":"#/components/responses/Problem"}
+  /admin/analytics:
+    get:
+      summary: Aktivitas agregat selama 30 hari
+      x-actor: admin
+      security: [{session: []}]
+      responses:
+        "200": {"description": "Berhasil", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Data"}}}}
+        default: {"$ref":"#/components/responses/Problem"}
+  /config:
+    get:
+      summary: Konfigurasi publik
+      x-actor: public
+      security: []
+      responses:
+        "200": {"description": "Berhasil", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/PublicConfig"}}}}
+        default: {"$ref":"#/components/responses/Problem"}
+  /catalog/products:
+    get:
+      summary: Daftar produk publik
+      x-actor: public
+      security: []
+      parameters: [{"name": "cursor", "in": "query", "schema": {"type": "string"}, "required": false}, {"name": "limit", "in": "query", "schema": {"type": "integer", "minimum": 1, "maximum": 50}, "required": false}, {"name": "q", "in": "query", "schema": {"type": "string"}, "required": false}, {"name": "category", "in": "query", "schema": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,80}$"}, "required": false}, {"name": "store", "in": "query", "schema": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,80}$"}, "required": false}, {"name": "sort", "in": "query", "schema": {"enum": ["latest", "price_asc", "price_desc"]}, "required": false}]
+      responses:
+        "200": {"description": "Berhasil", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ProductList"}}}}
+        default: {"$ref":"#/components/responses/Problem"}
+  /catalog/products/{slug}:
+    parameters: [{"name": "slug", "in": "path", "schema": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,80}$"}, "required": true}]
+    get:
+      summary: Detail produk dan varian
+      x-actor: public
+      security: []
+      responses:
+        "200": {"description": "Berhasil", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Product"}}}}
+        default: {"$ref":"#/components/responses/Problem"}
+  /catalog/stores:
+    get:
+      summary: Daftar toko aktif
+      x-actor: public
+      security: []
+      parameters: [{"name": "cursor", "in": "query", "schema": {"type": "string"}, "required": false}, {"name": "limit", "in": "query", "schema": {"type": "integer", "minimum": 1, "maximum": 50}, "required": false}, {"name": "q", "in": "query", "schema": {"type": "string"}, "required": false}]
+      responses:
+        "200": {"description": "Berhasil", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Page"}}}}
+        default: {"$ref":"#/components/responses/Problem"}
+  /catalog/stores/{slug}:
+    parameters: [{"name": "slug", "in": "path", "schema": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,80}$"}, "required": true}]
+    get:
+      summary: Profil toko aktif
+      x-actor: public
+      security: []
+      responses:
+        "200": {"description": "Berhasil", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Data"}}}}
+        default: {"$ref":"#/components/responses/Problem"}
+  /catalog/stores/{slug}/products:
+    parameters: [{"name": "slug", "in": "path", "schema": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,80}$"}, "required": true}]
+    get:
+      summary: Produk dari toko aktif
+      x-actor: public
+      security: []
+      parameters: [{"name": "cursor", "in": "query", "schema": {"type": "string"}, "required": false}, {"name": "limit", "in": "query", "schema": {"type": "integer", "minimum": 1, "maximum": 50}, "required": false}, {"name": "q", "in": "query", "schema": {"type": "string"}, "required": false}, {"name": "category", "in": "query", "schema": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,80}$"}, "required": false}, {"name": "store", "in": "query", "schema": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,80}$"}, "required": false}, {"name": "sort", "in": "query", "schema": {"enum": ["latest", "price_asc", "price_desc"]}, "required": false}]
+      responses:
+        "200": {"description": "Berhasil", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ProductList"}}}}
+        default: {"$ref":"#/components/responses/Problem"}
+  /catalog/categories:
+    get:
+      summary: Kategori aktif
+      x-actor: public
+      security: []
+      responses:
+        "200": {"description": "Berhasil", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Data"}}}}
+        default: {"$ref":"#/components/responses/Problem"}
+  /catalog/areas:
+    get:
+      summary: Wilayah aktif
+      x-actor: public
+      security: []
+      responses:
+        "200": {"description": "Berhasil", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Data"}}}}
+        default: {"$ref":"#/components/responses/Problem"}
+  /catalog/fulfillment/{id}:
+    parameters: [{"name": "id", "in": "path", "schema": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,80}$"}, "required": true}]
+    get:
+      summary: Pilihan penerimaan dan tarif toko
+      x-actor: public
+      security: []
+      responses:
+        "200": {"description": "Berhasil", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Data"}}}}
+        default: {"$ref":"#/components/responses/Problem"}
+  /catalog/sitemap:
+    get:
+      summary: Daftar tautan publik
+      x-actor: public
+      security: []
+      parameters: [{"name": "cursor", "in": "query", "schema": {"type": "string"}, "required": false}, {"name": "limit", "in": "query", "schema": {"type": "integer", "minimum": 1, "maximum": 50}, "required": false}]
+      responses:
+        "200": {"description": "Berhasil", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Page"}}}}
+        default: {"$ref":"#/components/responses/Problem"}
+  /catalog/cart:
+    post:
+      summary: Periksa ulang isi keranjang
+      x-actor: public
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json: {"schema": {"$ref": "#/components/schemas/CartLookup"}}
+      responses:
+        "200": {"description": "Berhasil", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Data"}}}}
+        default: {"$ref":"#/components/responses/Problem"}
+  /auth/session:
+    post:
+      summary: Verifikasi Firebase dan mulai sesi
+      x-actor: public
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json: {"schema": {"$ref": "#/components/schemas/Login"}}
+      responses:
+        "200": {"description": "Berhasil", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Data"}}}}
+        default: {"$ref":"#/components/responses/Problem"}
+    delete:
+      summary: Akhiri sesi
+      x-actor: buyer
+      security: [{session: []}]
+      parameters: [{"name": "X-CSRF-Token", "in": "header", "schema": {"type": "string"}, "required": true}]
+      responses:
+        "200": {"description": "Berhasil", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Data"}}}}
+        default: {"$ref":"#/components/responses/Problem"}
+  /me:
+    get:
+      summary: Lihat profil sendiri
+      x-actor: buyer
+      security: [{session: []}]
+      responses:
+        "200": {"description": "Berhasil", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Data"}}}}
+        default: {"$ref":"#/components/responses/Problem"}
+    patch:
+      summary: Sesuaikan profil sendiri
+      x-actor: buyer
+      security: [{session: []}]
+      parameters: [{"name": "X-CSRF-Token", "in": "header", "schema": {"type": "string"}, "required": true}]
+      requestBody:
+        required: true
+        content:
+          application/json: {"schema": {"$ref": "#/components/schemas/Profile"}}
+      responses:
+        "200": {"description": "Berhasil", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Data"}}}}
+        default: {"$ref":"#/components/responses/Problem"}
+  /me/store:
+    get:
+      summary: Profil atau pengajuan toko sendiri
+      x-actor: buyer
+      security: [{session: []}]
+      responses:
+        "200": {"description": "Berhasil", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Data"}}}}
+        default: {"$ref":"#/components/responses/Problem"}
+  /stores/applications:
+    post:
+      summary: Ajukan toko atau kirim perbaikan
+      x-actor: buyer
+      security: [{session: []}]
+      parameters: [{"name": "X-CSRF-Token", "in": "header", "schema": {"type": "string"}, "required": true}]
+      requestBody:
+        required: true
+        content:
+          application/json: {"schema": {"$ref": "#/components/schemas/StoreInput"}}
+      responses:
+        "200": {"description": "Berhasil", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Data"}}}}
+        default: {"$ref":"#/components/responses/Problem"}
+  /checkout/quote:
+    post:
+      summary: Hitung ulang rincian pesanan
+      x-actor: buyer
+      security: [{session: []}]
+      parameters: [{"name": "X-CSRF-Token", "in": "header", "schema": {"type": "string"}, "required": true}]
+      requestBody:
+        required: true
+        content:
+          application/json: {"schema": {"$ref": "#/components/schemas/QuoteInput"}}
+      responses:
+        "200": {"description": "Berhasil", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Quote"}}}}
+        default: {"$ref":"#/components/responses/Problem"}
+  /orders:
+    get:
+      summary: Daftar pesanan pembeli
+      x-actor: buyer
+      security: [{session: []}]
+      parameters: [{"name": "cursor", "in": "query", "schema": {"type": "string"}, "required": false}, {"name": "limit", "in": "query", "schema": {"type": "integer", "minimum": 1, "maximum": 50}, "required": false}, {"name": "status", "in": "query", "schema": {"type": "string"}, "required": false}]
+      responses:
+        "200": {"description": "Berhasil", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Page"}}}}
+        default: {"$ref":"#/components/responses/Problem"}
+    post:
+      summary: Buat pesanan atomik atau pulihkan hasil pengulangan
+      x-actor: buyer
+      security: [{session: []}]
+      parameters: [{"name": "X-CSRF-Token", "in": "header", "schema": {"type": "string"}, "required": true}, {"name": "Idempotency-Key", "in": "header", "schema": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,80}$"}, "required": true}]
+      requestBody:
+        required: true
+        content:
+          application/json: {"schema": {"$ref": "#/components/schemas/OrderInput"}}
+      responses:
+        "200": {"description": "Berhasil", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Order"}}}}
+        "201": {"description": "Tercatat", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Order"}}}}
+        default: {"$ref":"#/components/responses/Problem"}
+  /orders/recovery:
+    get:
+      summary: Cek hasil permintaan sebelumnya menggunakan kunci idempotensi
+      x-actor: buyer
+      security: [{session: []}]
+      parameters: [{"name": "Idempotency-Key", "in": "header", "schema": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,80}$"}, "required": true}]
+      responses:
+        "200": {"description": "Berhasil", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/OrderOrNull"}}}}
+        default: {"$ref":"#/components/responses/Problem"}
+  /orders/{id}:
+    parameters: [{"name": "id", "in": "path", "schema": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,80}$"}, "required": true}]
+    get:
+      summary: Detail pesanan milik pembeli
+      x-actor: buyer
+      security: [{session: []}]
+      responses:
+        "200": {"description": "Berhasil", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Order"}}}}
+        default: {"$ref":"#/components/responses/Problem"}
+  /orders/{id}/cancel:
+    post:
+      summary: Batalkan pesanan sebelum diterima
+      x-actor: buyer
+      security: [{session: []}]
+      parameters: [{"name": "X-CSRF-Token", "in": "header", "schema": {"type": "string"}, "required": true}]
+      requestBody:
+        required: true
+        content:
+          application/json: {"schema": {"$ref": "#/components/schemas/Transition"}}
+      responses:
+        "200": {"description": "Berhasil", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Order"}}}}
+        default: {"$ref":"#/components/responses/Problem"}
+  /seller/store:
+    patch:
+      summary: Perbarui toko sendiri
+      x-actor: seller
+      security: [{session: []}]
+      parameters: [{"name": "X-CSRF-Token", "in": "header", "schema": {"type": "string"}, "required": true}]
+      requestBody:
+        required: true
+        content:
+          application/json: {"schema": {"$ref": "#/components/schemas/StoreInput"}}
+      responses:
+        "200": {"description": "Berhasil", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Data"}}}}
+        default: {"$ref":"#/components/responses/Problem"}
+  /seller/products:
+    get:
+      summary: Daftar produk toko sendiri
+      x-actor: seller
+      security: [{session: []}]
+      parameters: [{"name": "cursor", "in": "query", "schema": {"type": "string"}, "required": false}, {"name": "limit", "in": "query", "schema": {"type": "integer", "minimum": 1, "maximum": 50}, "required": false}, {"name": "status", "in": "query", "schema": {"type": "string"}, "required": false}]
+      responses:
+        "200": {"description": "Berhasil", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Page"}}}}
+        default: {"$ref":"#/components/responses/Problem"}
+    post:
+      summary: Simpan draf
+      x-actor: seller
+      security: [{session: []}]
+      parameters: [{"name": "X-CSRF-Token", "in": "header", "schema": {"type": "string"}, "required": true}]
+      requestBody:
+        required: true
+        content:
+          application/json: {"schema": {"$ref": "#/components/schemas/ProductInput"}}
+      responses:
+        "200": {"description": "Berhasil", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Data"}}}}
+        default: {"$ref":"#/components/responses/Problem"}
+  /seller/products/{id}:
+    parameters: [{"name": "id", "in": "path", "schema": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,80}$"}, "required": true}]
+    get:
+      summary: Detail produk toko sendiri
+      x-actor: seller
+      security: [{session: []}]
+      responses:
+        "200": {"description": "Berhasil", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Data"}}}}
+        default: {"$ref":"#/components/responses/Problem"}
+    patch:
+      summary: Ubah produk milik toko
+      x-actor: seller
+      security: [{session: []}]
+      parameters: [{"name": "X-CSRF-Token", "in": "header", "schema": {"type": "string"}, "required": true}]
+      requestBody:
+        required: true
+        content:
+          application/json: {"schema": {"$ref": "#/components/schemas/ProductInput"}}
+      responses:
+        "200": {"description": "Berhasil", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Data"}}}}
+        default: {"$ref":"#/components/responses/Problem"}
+  /seller/products/{id}/publish:
+    post:
+      summary: Terbitkan produk
+      x-actor: seller
+      security: [{session: []}]
+      parameters: [{"name": "X-CSRF-Token", "in": "header", "schema": {"type": "string"}, "required": true}]
+      requestBody:
+        required: true
+        content:
+          application/json: {"schema": {"$ref": "#/components/schemas/Version"}}
+      responses:
+        "200": {"description": "Berhasil", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Data"}}}}
+        default: {"$ref":"#/components/responses/Problem"}
+  /seller/products/{id}/archive:
+    post:
+      summary: Arsipkan produk
+      x-actor: seller
+      security: [{session: []}]
+      parameters: [{"name": "X-CSRF-Token", "in": "header", "schema": {"type": "string"}, "required": true}]
+      requestBody:
+        required: true
+        content:
+          application/json: {"schema": {"$ref": "#/components/schemas/Version"}}
+      responses:
+        "200": {"description": "Berhasil", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Data"}}}}
+        default: {"$ref":"#/components/responses/Problem"}
+  /seller/variants/{id}/adjust-stock:
+    post:
+      summary: Sesuaikan stok secara tercatat
+      x-actor: seller
+      security: [{session: []}]
+      parameters: [{"name": "X-CSRF-Token", "in": "header", "schema": {"type": "string"}, "required": true}]
+      requestBody:
+        required: true
+        content:
+          application/json: {"schema": {"$ref": "#/components/schemas/StockAdjustment"}}
+      responses:
+        "200": {"description": "Berhasil", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Data"}}}}
+        default: {"$ref":"#/components/responses/Problem"}
+  /seller/media:
+    post:
+      summary: Unggah JPEG, PNG atau WebP hingga 2 MiB
+      x-actor: seller
+      security: [{session: []}]
+      parameters: [{"name": "X-CSRF-Token", "in": "header", "schema": {"type": "string"}, "required": true}]
+      requestBody:
+        required: true
+        content:
+          image/jpeg: {schema: {type: string, format: binary}}
+          image/png: {schema: {type: string, format: binary}}
+          image/webp: {schema: {type: string, format: binary}}
+      responses:
+        "201": {"description": "Tercatat", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Data"}}}}
+        default: {"$ref":"#/components/responses/Problem"}
+  /seller/media/{id}:
+    parameters: [{"name": "id", "in": "path", "schema": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,80}$"}, "required": true}]
+    get:
+      summary: Pratinjau foto toko sendiri
+      x-actor: seller
+      security: [{session: []}]
+      responses:
+        "200": {"description": "Citra JPEG", "content": {"image/jpeg": {"schema": {"type": "string", "format": "binary"}}}}
+        default: {"$ref":"#/components/responses/Problem"}
+    delete:
+      summary: Tandai foto tanpa referensi untuk dihapus
+      x-actor: seller
+      security: [{session: []}]
+      parameters: [{"name": "X-CSRF-Token", "in": "header", "schema": {"type": "string"}, "required": true}]
+      responses:
+        "200": {"description": "Berhasil", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Data"}}}}
+        default: {"$ref":"#/components/responses/Problem"}
+  /seller/orders:
+    get:
+      summary: Pesanan toko sendiri
+      x-actor: seller
+      security: [{session: []}]
+      parameters: [{"name": "cursor", "in": "query", "schema": {"type": "string"}, "required": false}, {"name": "limit", "in": "query", "schema": {"type": "integer", "minimum": 1, "maximum": 50}, "required": false}, {"name": "status", "in": "query", "schema": {"type": "string"}, "required": false}]
+      responses:
+        "200": {"description": "Berhasil", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Page"}}}}
+        default: {"$ref":"#/components/responses/Problem"}
+  /seller/orders/{id}:
+    parameters: [{"name": "id", "in": "path", "schema": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,80}$"}, "required": true}]
+    get:
+      summary: Detail pesanan toko sendiri
+      x-actor: seller
+      security: [{session: []}]
+      responses:
+        "200": {"description": "Berhasil", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Order"}}}}
+        default: {"$ref":"#/components/responses/Problem"}
+  /seller/orders/{id}/transition:
+    post:
+      summary: Perbarui status sesuai alur
+      x-actor: seller
+      security: [{session: []}]
+      parameters: [{"name": "X-CSRF-Token", "in": "header", "schema": {"type": "string"}, "required": true}]
+      requestBody:
+        required: true
+        content:
+          application/json: {"schema": {"$ref": "#/components/schemas/Transition"}}
+      responses:
+        "200": {"description": "Berhasil", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Order"}}}}
+        default: {"$ref":"#/components/responses/Problem"}
+  /seller/summary:
+    get:
+      summary: Jumlah pesanan, stok, dan omzet toko
+      x-actor: seller
+      security: [{session: []}]
+      parameters: [{"name": "period", "in": "query", "schema": {"enum": ["day", "week", "month"]}, "required": false}]
+      responses:
+        "200": {"description": "Berhasil", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Data"}}}}
+        default: {"$ref":"#/components/responses/Problem"}
+  /notifications:
+    get:
+      summary: Daftar notifikasi akun
+      x-actor: buyer
+      security: [{session: []}]
+      parameters: [{"name": "cursor", "in": "query", "schema": {"type": "string"}, "required": false}, {"name": "limit", "in": "query", "schema": {"type": "integer", "minimum": 1, "maximum": 50}, "required": false}]
+      responses:
+        "200": {"description": "Berhasil", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Page"}}}}
+        default: {"$ref":"#/components/responses/Problem"}
+  /notifications/unread:
+    get:
+      summary: Hitung notifikasi belum dibaca
+      x-actor: buyer
+      security: [{session: []}]
+      responses:
+        "200": {"description": "Berhasil", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Data"}}}}
+        default: {"$ref":"#/components/responses/Problem"}
+  /notifications/{id}/read:
+    post:
+      summary: Tandai sudah dibaca
+      x-actor: buyer
+      security: [{session: []}]
+      parameters: [{"name": "X-CSRF-Token", "in": "header", "schema": {"type": "string"}, "required": true}]
+      responses:
+        "200": {"description": "Berhasil", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Data"}}}}
+        default: {"$ref":"#/components/responses/Problem"}
+  /reports:
+    post:
+      summary: Buat pengaduan
+      x-actor: buyer
+      security: [{session: []}]
+      parameters: [{"name": "X-CSRF-Token", "in": "header", "schema": {"type": "string"}, "required": true}]
+      requestBody:
+        required: true
+        content:
+          application/json: {"schema": {"$ref": "#/components/schemas/Report"}}
+      responses:
+        "201": {"description": "Tercatat", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Data"}}}}
+        default: {"$ref":"#/components/responses/Problem"}
+  /admin/store-applications:
+    get:
+      summary: Antrean verifikasi toko
+      x-actor: admin
+      security: [{session: []}]
+      parameters: [{"name": "cursor", "in": "query", "schema": {"type": "string"}, "required": false}, {"name": "limit", "in": "query", "schema": {"type": "integer", "minimum": 1, "maximum": 50}, "required": false}]
+      responses:
+        "200": {"description": "Berhasil", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Page"}}}}
+        default: {"$ref":"#/components/responses/Problem"}
+  /admin/store-applications/{id}:
+    parameters: [{"name": "id", "in": "path", "schema": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,80}$"}, "required": true}]
+    get:
+      summary: Profil pengajuan dan histori keputusan
+      x-actor: admin
+      security: [{session: []}]
+      responses:
+        "200": {"description": "Berhasil", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Data"}}}}
+        default: {"$ref":"#/components/responses/Problem"}
+  /admin/stores:
+    get:
+      summary: Daftar toko untuk pengelola
+      x-actor: admin
+      security: [{session: []}]
+      parameters: [{"name": "cursor", "in": "query", "schema": {"type": "string"}, "required": false}, {"name": "limit", "in": "query", "schema": {"type": "integer", "minimum": 1, "maximum": 50}, "required": false}]
+      responses:
+        "200": {"description": "Berhasil", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Page"}}}}
+        default: {"$ref":"#/components/responses/Problem"}
+  /admin/stores/{id}/decision:
+    post:
+      summary: Putuskan status toko
+      x-actor: admin
+      security: [{session: []}]
+      parameters: [{"name": "X-CSRF-Token", "in": "header", "schema": {"type": "string"}, "required": true}]
+      requestBody:
+        required: true
+        content:
+          application/json: {"schema": {"$ref": "#/components/schemas/Decision"}}
+      responses:
+        "200": {"description": "Berhasil", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Data"}}}}
+        default: {"$ref":"#/components/responses/Problem"}
+  /admin/products:
+    get:
+      summary: Daftar produk untuk moderasi
+      x-actor: admin
+      security: [{session: []}]
+      parameters: [{"name": "cursor", "in": "query", "schema": {"type": "string"}, "required": false}, {"name": "limit", "in": "query", "schema": {"type": "integer", "minimum": 1, "maximum": 50}, "required": false}]
+      responses:
+        "200": {"description": "Berhasil", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Page"}}}}
+        default: {"$ref":"#/components/responses/Problem"}
+  /admin/products/{id}/moderate:
+    post:
+      summary: Blokir atau buka blokir produk
+      x-actor: admin
+      security: [{session: []}]
+      parameters: [{"name": "X-CSRF-Token", "in": "header", "schema": {"type": "string"}, "required": true}]
+      requestBody:
+        required: true
+        content:
+          application/json: {"schema": {"$ref": "#/components/schemas/Decision"}}
+      responses:
+        "200": {"description": "Berhasil", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Data"}}}}
+        default: {"$ref":"#/components/responses/Problem"}
+  /admin/categories:
+    get:
+      summary: Kelola kategori
+      x-actor: admin
+      security: [{session: []}]
+      parameters: [{"name": "cursor", "in": "query", "schema": {"type": "string"}, "required": false}, {"name": "limit", "in": "query", "schema": {"type": "integer", "minimum": 1, "maximum": 50}, "required": false}]
+      responses:
+        "200": {"description": "Berhasil", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Page"}}}}
+        default: {"$ref":"#/components/responses/Problem"}
+    post:
+      summary: Tambah kategori
+      x-actor: admin
+      security: [{session: []}]
+      parameters: [{"name": "X-CSRF-Token", "in": "header", "schema": {"type": "string"}, "required": true}]
+      requestBody:
+        required: true
+        content:
+          application/json: {"schema": {"$ref": "#/components/schemas/Reference"}}
+      responses:
+        "200": {"description": "Berhasil", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Data"}}}}
+        default: {"$ref":"#/components/responses/Problem"}
+  /admin/categories/{id}:
+    parameters: [{"name": "id", "in": "path", "schema": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,80}$"}, "required": true}]
+    patch:
+      summary: Perbarui kategori
+      x-actor: admin
+      security: [{session: []}]
+      parameters: [{"name": "X-CSRF-Token", "in": "header", "schema": {"type": "string"}, "required": true}]
+      requestBody:
+        required: true
+        content:
+          application/json: {"schema": {"$ref": "#/components/schemas/Reference"}}
+      responses:
+        "200": {"description": "Berhasil", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Data"}}}}
+        default: {"$ref":"#/components/responses/Problem"}
+  /admin/areas:
+    get:
+      summary: Kelola area
+      x-actor: admin
+      security: [{session: []}]
+      parameters: [{"name": "cursor", "in": "query", "schema": {"type": "string"}, "required": false}, {"name": "limit", "in": "query", "schema": {"type": "integer", "minimum": 1, "maximum": 50}, "required": false}]
+      responses:
+        "200": {"description": "Berhasil", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Page"}}}}
+        default: {"$ref":"#/components/responses/Problem"}
+    post:
+      summary: Tambah area
+      x-actor: admin
+      security: [{session: []}]
+      parameters: [{"name": "X-CSRF-Token", "in": "header", "schema": {"type": "string"}, "required": true}]
+      requestBody:
+        required: true
+        content:
+          application/json: {"schema": {"$ref": "#/components/schemas/Reference"}}
+      responses:
+        "200": {"description": "Berhasil", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Data"}}}}
+        default: {"$ref":"#/components/responses/Problem"}
+  /admin/areas/{id}:
+    parameters: [{"name": "id", "in": "path", "schema": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,80}$"}, "required": true}]
+    patch:
+      summary: Perbarui area
+      x-actor: admin
+      security: [{session: []}]
+      parameters: [{"name": "X-CSRF-Token", "in": "header", "schema": {"type": "string"}, "required": true}]
+      requestBody:
+        required: true
+        content:
+          application/json: {"schema": {"$ref": "#/components/schemas/Reference"}}
+      responses:
+        "200": {"description": "Berhasil", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Data"}}}}
+        default: {"$ref":"#/components/responses/Problem"}
+  /admin/reports:
+    get:
+      summary: Daftar pengaduan
+      x-actor: admin
+      security: [{session: []}]
+      parameters: [{"name": "cursor", "in": "query", "schema": {"type": "string"}, "required": false}, {"name": "limit", "in": "query", "schema": {"type": "integer", "minimum": 1, "maximum": 50}, "required": false}]
+      responses:
+        "200": {"description": "Berhasil", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Page"}}}}
+        default: {"$ref":"#/components/responses/Problem"}
+  /admin/reports/{id}:
+    parameters: [{"name": "id", "in": "path", "schema": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,80}$"}, "required": true}]
+    patch:
+      summary: Catat penanganan pengaduan
+      x-actor: admin
+      security: [{session: []}]
+      parameters: [{"name": "X-CSRF-Token", "in": "header", "schema": {"type": "string"}, "required": true}]
+      requestBody:
+        required: true
+        content:
+          application/json: {"schema": {"$ref": "#/components/schemas/Resolution"}}
+      responses:
+        "200": {"description": "Berhasil", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Data"}}}}
+        default: {"$ref":"#/components/responses/Problem"}
+  /admin/orders/{id}/context:
+    get:
+      summary: Status dan versi pesanan untuk penanganan kasus
+      x-actor: admin
+      security: [{session: []}]
+      responses:
+        "200": {"description": "Berhasil", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Data"}}}}
+        default: {"$ref":"#/components/responses/Problem"}
+  /admin/orders/{id}/cancel:
+    post:
+      summary: Pembatalan pengecualian oleh pengelola
+      x-actor: admin
+      security: [{session: []}]
+      parameters: [{"name": "X-CSRF-Token", "in": "header", "schema": {"type": "string"}, "required": true}]
+      requestBody:
+        required: true
+        content:
+          application/json: {"schema": {"$ref": "#/components/schemas/Transition"}}
+      responses:
+        "200": {"description": "Berhasil", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Order"}}}}
+        default: {"$ref":"#/components/responses/Problem"}
+  /admin/summary:
+    get:
+      summary: Agregat marketplace
+      x-actor: admin
+      security: [{session: []}]
+      responses:
+        "200": {"description": "Berhasil", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Data"}}}}
+        default: {"$ref":"#/components/responses/Problem"}
+  /admin/audit:
+    get:
+      summary: Catatan audit pengelola
+      x-actor: admin
+      security: [{session: []}]
+      parameters: [{"name": "cursor", "in": "query", "schema": {"type": "string"}, "required": false}, {"name": "limit", "in": "query", "schema": {"type": "integer", "minimum": 1, "maximum": 50}, "required": false}]
+      responses:
+        "200": {"description": "Berhasil", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Page"}}}}
+        default: {"$ref":"#/components/responses/Problem"}
+components:
+  securitySchemes:
+    session: {type: apiKey, in: cookie, name: __Host-pasar_session}
+  responses:
+    Problem: {"description": "Kesalahan permintaan atau layanan", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+  schemas:
+    CartLine: {"type": "object", "required": ["variant_id", "quantity"], "properties": {"variant_id": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,80}$"}, "quantity": {"type": "integer", "minimum": 1, "maximum": 99}}}
+    Data: {"type": "object", "required": ["data"], "properties": {"data": {}}}
+    Page: {"type": "object", "required": ["data", "page"], "properties": {"data": {"type": "array", "items": {}}, "page": {"type": "object", "required": ["next_cursor"], "properties": {"next_cursor": {"anyOf": [{"type": "string"}, {"type": "null"}]}}}}}
+    ProductList: {"type": "object", "required": ["data", "page"], "properties": {"data": {"type": "array", "items": {"type": "object", "required": ["id", "slug", "name", "price_idr", "stock"], "properties": {"id": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,80}$"}, "slug": {"type": "string"}, "name": {"type": "string"}, "description": {"type": "string"}, "category_slug": {"type": "string"}, "store_id": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,80}$"}, "store_name": {"type": "string"}, "price_idr": {"type": "integer", "minimum": 0, "maximum": 1000000000000}, "max_price_idr": {"type": "integer", "minimum": 0, "maximum": 1000000000000}, "stock": {"type": "integer", "minimum": 0}, "image": {"anyOf": [{"type": "string"}, {"type": "null"}]}, "image_alt": {"anyOf": [{"type": "string"}, {"type": "null"}]}}}}, "page": {"type": "object", "required": ["next_cursor"], "properties": {"next_cursor": {"anyOf": [{"type": "string"}, {"type": "null"}]}}}}}
+    Product: {"type": "object", "required": ["data"], "properties": {"data": {"type": "object", "required": ["id", "slug", "name", "price_idr", "stock"], "properties": {"id": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,80}$"}, "slug": {"type": "string"}, "name": {"type": "string"}, "description": {"type": "string"}, "category_slug": {"type": "string"}, "store_id": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,80}$"}, "store_name": {"type": "string"}, "price_idr": {"type": "integer", "minimum": 0, "maximum": 1000000000000}, "max_price_idr": {"type": "integer", "minimum": 0, "maximum": 1000000000000}, "stock": {"type": "integer", "minimum": 0}, "image": {"anyOf": [{"type": "string"}, {"type": "null"}]}, "image_alt": {"anyOf": [{"type": "string"}, {"type": "null"}]}}}}}
+    PublicConfig: {"type": "object", "required": ["data"], "properties": {"data": {"type": "object", "required": ["identity"], "properties": {"identity": {"anyOf": [{"type": "object", "required": ["apiKey", "authDomain", "projectId"], "properties": {"apiKey": {"type": "string"}, "authDomain": {"type": "string"}, "projectId": {"type": "string"}}}, {"type": "null"}]}, "sid_url": {"anyOf": [{"type": "string"}, {"type": "null"}]}, "support_url": {"anyOf": [{"type": "string"}, {"type": "null"}]}}}}}
+    Event: {"type": "object", "required": ["event"], "properties": {"event": {"enum": ["cart_add", "checkout_start"]}}}
+    Login: {"type": "object", "required": ["id_token"], "properties": {"id_token": {"type": "string"}}}
+    Profile: {"type": "object", "required": ["display_name"], "properties": {"display_name": {"type": "string"}, "phone": {"anyOf": [{"type": "string", "pattern": "^\\+?[0-9]{8,16}$"}, {"type": "null"}]}}}
+    CartLookup: {"type": "array", "items": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,80}$"}, "maxItems": 100}
+    QuoteInput: {"type": "object", "required": ["store_id", "items", "fulfillment"], "properties": {"store_id": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,80}$"}, "items": {"type": "array", "items": {"$ref": "#/components/schemas/CartLine"}, "minItems": 1, "maxItems": 10}, "fulfillment": {"enum": ["pickup", "delivery"]}, "area_id": {"anyOf": [{"type": "string", "pattern": "^[A-Za-z0-9_-]{1,80}$"}, {"type": "null"}]}}}
+    Quote: {"type": "object", "required": ["data"], "properties": {"data": {"type": "object", "required": ["total_idr", "quote_fingerprint", "expires_at"], "properties": {"total_idr": {"type": "integer", "minimum": 0, "maximum": 1000000000000}, "subtotal_idr": {"type": "integer", "minimum": 0, "maximum": 1000000000000}, "delivery_fee_idr": {"type": "integer", "minimum": 0, "maximum": 1000000000000}, "quote_fingerprint": {"type": "string"}, "expires_at": {"type": "string", "format": "date-time"}, "store_id": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,80}$"}, "store_name": {"type": "string"}, "fulfillment": {"enum": ["pickup", "delivery"]}}}}}
+    OrderInput: {"type": "object", "required": ["store_id", "items", "fulfillment", "recipient", "quote_fingerprint"], "properties": {"store_id": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,80}$"}, "items": {"type": "array", "items": {"$ref": "#/components/schemas/CartLine"}, "minItems": 1, "maxItems": 10}, "fulfillment": {"enum": ["pickup", "delivery"]}, "area_id": {"anyOf": [{"type": "string", "pattern": "^[A-Za-z0-9_-]{1,80}$"}, {"type": "null"}]}, "quote_fingerprint": {"type": "string"}, "recipient": {"type": "object", "required": ["name", "phone"], "properties": {"name": {"type": "string"}, "phone": {"type": "string", "pattern": "^\\+?[0-9]{8,16}$"}, "address": {"anyOf": [{"type": "string"}, {"type": "null"}]}}}}}
+    Order: {"type": "object", "required": ["data"], "properties": {"data": {"type": "object", "required": ["id", "status", "order_number", "total_idr", "version"], "properties": {"id": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,80}$"}, "status": {"enum": ["pending", "accepted", "preparing", "ready_for_pickup", "out_for_delivery", "completed", "rejected", "cancelled", "expired"]}, "order_number": {"type": "string"}, "total_idr": {"type": "integer", "minimum": 0, "maximum": 1000000000000}, "subtotal_idr": {"type": "integer", "minimum": 0, "maximum": 1000000000000}, "delivery_fee_idr": {"type": "integer", "minimum": 0, "maximum": 1000000000000}, "version": {"type": "integer", "minimum": 1}, "fulfillment": {"enum": ["pickup", "delivery"]}, "created_at": {"type": "string", "format": "date-time"}, "confirm_by": {"type": "string", "format": "date-time"}, "payment_status": {"enum": ["unpaid", "paid", "void"]}}}}}
+    OrderOrNull: {"type": "object", "required": ["data"], "properties": {"data": {"anyOf": [{"type": "object", "required": ["id", "status", "order_number", "total_idr", "version"], "properties": {"id": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,80}$"}, "status": {"enum": ["pending", "accepted", "preparing", "ready_for_pickup", "out_for_delivery", "completed", "rejected", "cancelled", "expired"]}, "order_number": {"type": "string"}, "total_idr": {"type": "integer", "minimum": 0, "maximum": 1000000000000}, "subtotal_idr": {"type": "integer", "minimum": 0, "maximum": 1000000000000}, "delivery_fee_idr": {"type": "integer", "minimum": 0, "maximum": 1000000000000}, "version": {"type": "integer", "minimum": 1}, "fulfillment": {"enum": ["pickup", "delivery"]}, "created_at": {"type": "string", "format": "date-time"}, "confirm_by": {"type": "string", "format": "date-time"}, "payment_status": {"enum": ["unpaid", "paid", "void"]}}}, {"type": "null"}]}}}
+    Transition: {"type": "object", "required": ["version"], "properties": {"action": {"enum": ["accept", "reject", "cancel", "prepare", "ready", "dispatch", "complete"]}, "reason": {"anyOf": [{"type": "string"}, {"type": "null"}]}, "confirmed": {"type": "boolean"}, "version": {"type": "integer", "minimum": 1}}}
+    Version: {"type": "object", "required": ["version"], "properties": {"version": {"type": "integer", "minimum": 1}}}
+    StoreInput: {"type": "object", "required": ["name", "description", "public_location", "pickup", "areas"], "properties": {"name": {"type": "string"}, "description": {"type": "string"}, "public_location": {"type": "string"}, "public_contact": {"anyOf": [{"type": "string", "pattern": "^\\+?[0-9]{8,16}$"}, {"type": "null"}]}, "pickup": {"type": "boolean"}, "pickup_instructions": {"anyOf": [{"type": "string"}, {"type": "null"}]}, "version": {"type": "integer", "minimum": 1}, "areas": {"type": "array", "items": {"type": "object", "required": ["area_id", "fee_idr"], "properties": {"area_id": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,80}$"}, "fee_idr": {"type": "integer", "minimum": 0, "maximum": 1000000000000}}}, "maxItems": 20}}}
+    ProductInput: {"type": "object", "required": ["name", "description", "category_id", "variants", "images"], "properties": {"name": {"type": "string"}, "description": {"type": "string"}, "category_id": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,80}$"}, "version": {"type": "integer", "minimum": 1}, "variants": {"type": "array", "items": {"type": "object", "required": ["label", "price_idr"], "properties": {"id": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,80}$"}, "label": {"type": "string"}, "price_idr": {"type": "integer", "minimum": 1, "maximum": 1000000000}, "stock": {"type": "integer", "minimum": 0}}}, "minItems": 1, "maxItems": 20}, "images": {"type": "array", "items": {"type": "object", "required": ["media_id", "alt_text"], "properties": {"media_id": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,80}$"}, "alt_text": {"type": "string"}}}, "maxItems": 5}}}
+    StockAdjustment: {"type": "object", "required": ["delta", "reason", "version", "idempotency_key"], "properties": {"delta": {"type": "integer", "minimum": -1000000, "maximum": 1000000}, "reason": {"type": "string"}, "version": {"type": "integer", "minimum": 1}, "idempotency_key": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,80}$"}}}
+    Report: {"type": "object", "required": ["target_type", "description"], "properties": {"target_type": {"enum": ["general", "store", "product", "order"]}, "target_id": {"anyOf": [{"type": "string", "pattern": "^[A-Za-z0-9_-]{1,80}$"}, {"type": "null"}]}, "description": {"type": "string"}}}
+    Decision: {"type": "object", "required": ["action", "version"], "properties": {"action": {"enum": ["approve", "reject", "suspend", "reinstate", "block", "unblock"]}, "reason": {"anyOf": [{"type": "string"}, {"type": "null"}]}, "version": {"type": "integer", "minimum": 1}}}
+    Reference: {"type": "object", "required": ["name", "active"], "properties": {"name": {"type": "string"}, "active": {"type": "boolean"}, "sort_order": {"type": "integer", "minimum": 0, "maximum": 10000}}}
+    Resolution: {"type": "object", "required": ["status", "resolution"], "properties": {"status": {"enum": ["reviewing", "resolved"]}, "resolution": {"type": "string"}}}
+    Error: {"type": "object", "required": ["error"], "properties": {"error": {"type": "object", "required": ["code", "message", "fields", "request_id"], "properties": {"code": {"type": "string"}, "message": {"type": "string"}, "fields": {"type": "object"}, "request_id": {"type": "string"}}}}}

@@ -1,0 +1,81 @@
+---
+import { ArrowRight, SlidersHorizontal } from '@lucide/astro';
+import type { Category, Product, Store } from '@pasar-desa/api-client';
+import Site from '../layouts/Site.astro';
+import ProductCard from './ProductCard.astro';
+import Status from './Status.astro';
+import { isDemo, load, siteOrigin } from '../lib/server';
+const { categorySlug = '', store = null, searchMode = false } = Astro.props as { categorySlug?:string; store?:Store | null; searchMode?:boolean };
+const path = Astro.url.pathname;
+const input = Astro.url.searchParams;
+const q = (input.get('q') ?? '').trim().slice(0,80);
+const selected = categorySlug || input.get('category') || '';
+const sort = input.get('sort') || 'latest';
+const brand = Astro.url.searchParams.get('store') ?? '';
+const params = new URLSearchParams({limit:'20'});
+if (selected) params.set('category',selected);
+if (q) params.set('q',q);
+if (store || brand) params.set('store',store?.slug ?? brand);
+if (input.has('cursor')) params.set('cursor',input.get('cursor') ?? '');
+if (['latest','price_asc','price_desc'].includes(sort)) params.set('sort',sort);
+const [products,categories,stores] = await Promise.all([
+  load<Product[]>(Astro.request,'/catalog/products?'+params),
+  load<Category[]>(Astro.request,'/catalog/categories'),
+  store ? Promise.resolve({data:[store] as Store[]}) : load<Store[]>(Astro.request,'/catalog/stores?limit=50'),
+]);
+const category = categories.data?.find((item) => item.slug === categorySlug);
+const filtered = input.size > 0;
+const status = categorySlug && categories.status !== 200 ? 503 : categorySlug && !category ? 404 : products.status;
+if (status !== 200) Astro.response.status = status === 404 ? 404 : status === 400 || status === 422 ? 400 : 503;
+const title = store?.name ?? category?.name ?? (searchMode ? 'Cari produk' : 'Semua produk');
+const next = new URL(Astro.url);
+if (products.cursor) next.searchParams.set('cursor',products.cursor);
+const previous = new URL(Astro.url);
+previous.searchParams.delete('cursor');
+const site = siteOrigin(Astro.url);
+const schema = category ? {'@context':'https://schema.org','@type':'BreadcrumbList',itemListElement:[
+  {'@type':'ListItem',position:1,name:'Beranda',item:new URL('/',site).href},
+  {'@type':'ListItem',position:2,name:'Produk',item:new URL('/produk',site).href},
+  {'@type':'ListItem',position:3,name:title,item:new URL(path,site).href},
+]} : undefined;
+---
+<Site title={title} showSearch search={q} demo={isDemo()} index={status === 200 && !searchMode && !filtered} schema={schema}>
+  {status !== 200 ? <Status status={status === 404 ? 404 : 503} /> : <div class="container-page py-5 md:py-8">
+    <nav aria-label="Jejak halaman" class="crumbs"><a href="/">Beranda</a><span aria-hidden="true">/</span>{(category || store) && <><a href={store ? '/toko' : '/produk'}>{store ? 'Toko' : 'Produk'}</a><span aria-hidden="true">/</span></>}<span aria-current="page">{title}</span></nav>
+    <slot />
+    {!store && <h1 class="mb-3">{title}</h1>}
+    {q && <p class="muted mb-4">Hasil pencarian untuk “{q}”</p>}
+    <div class="grid gap-5 lg:grid-cols-[228px_minmax(0,1fr)]">
+      <aside class="panel self-start">
+        <form action={path} class="stack">
+          <h2 class="flex items-center gap-2 text-base!"><SlidersHorizontal size={18} aria-hidden="true" /> Filter produk</h2>
+          {q && <input type="hidden" name="q" value={q} />}
+          {!category && <label class="field">Kategori<select name="category">
+            <option value="">Semua kategori</option>
+            {(categories.data ?? []).map((entry) => <option value={entry.slug} selected={selected === entry.slug}>{entry.name}</option>)}
+          </select></label>}
+          {!store && <label class="field">Toko<select name="store">
+            <option value="">Semua toko</option>
+            {(stores.data ?? []).map((entry) => <option value={entry.slug} selected={brand === entry.slug}>{entry.name}</option>)}
+          </select></label>}
+          <label class="field">Urutkan<select name="sort">
+            <option value="latest" selected={sort === 'latest'}>Terbaru</option>
+            <option value="price_asc" selected={sort === 'price_asc'}>Harga terendah</option>
+            <option value="price_desc" selected={sort === 'price_desc'}>Harga tertinggi</option>
+          </select></label>
+          <button class="button" type="submit">Tampilkan</button>
+          {filtered && <a class="quiet-link" href={path}>Bersihkan filter</a>}
+        </form>
+      </aside>
+      <section aria-label="Daftar produk">
+        {products.data?.length
+          ? <div class="product-grid xl:grid-cols-3!">{products.data.map((item,index) => <ProductCard item={item} priority={index < 2} />)}</div>
+          : <div class="panel"><h2>{store ? 'Toko ini belum memiliki produk yang tersedia.' : 'Produk belum ditemukan'}</h2><p class="muted mt-2">Coba kategori lain atau ubah kata pencarian.</p></div>}
+        {(products.cursor || input.has('cursor')) && <nav class="mt-4 flex flex-wrap gap-2" aria-label="Halaman hasil">
+          {input.has('cursor') && <a class="button button-secondary" href={previous.pathname+previous.search}>Halaman awal</a>}
+          {products.cursor && <a class="button button-secondary" href={next.pathname+next.search}>Berikutnya <ArrowRight size={16} aria-hidden="true" /></a>}
+        </nav>}
+      </section>
+    </div>
+  </div>}
+</Site>

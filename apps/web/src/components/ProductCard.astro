@@ -1,0 +1,20 @@
+---
+import { Package, ArrowUpRight } from '@lucide/astro';
+import type { Product } from '@pasar-desa/api-client';
+import { money } from '../lib/browser';
+import QuickAdd from '../islands/QuickAdd.svelte';
+const { item, priority = false } = Astro.props as {item:Product; priority?:boolean};
+---
+<article class="product-card">
+  <a href={'/produk/' + item.slug} tabindex="-1" aria-hidden="true" class="product-photo">
+    {item.image ? <img src={item.image} alt={item.image_alt || item.name} width="480" height="480" loading={priority ? 'eager' : 'lazy'} decoding="async" /> : <Package class="placeholder-icon" size={38} stroke-width={1.35} aria-hidden="true" />}
+  </a>
+  <div class="flex min-h-[120px] flex-1 flex-col gap-1.5 p-3 sm:p-4">
+    <h3 class="line-clamp-2 text-[14px] sm:text-base"><a class="hover:text-primary hover:underline" href={'/produk/' + item.slug}>{item.name}</a></h3>
+    <p class="price text-sm sm:text-lg">{item.max_price_idr > item.price_idr && <span class="text-xs font-semibold">Mulai </span>}{money(item.price_idr)}</p>
+    <p class="mt-auto text-xs leading-snug text-muted"><a href={'/toko/' + item.store_slug} class="hover:underline">{item.store_name}</a></p>
+    {item.stock === 0 && <span class="chip chip-muted mt-1">Stok habis</span>}
+    {item.stock > 0 && item.variant_count === 1 && <QuickAdd slug={item.slug} client:visible />}
+    {item.stock > 0 && item.variant_count > 1 && <a class="quiet-link mt-0.5 min-h-11!" href={'/produk/' + item.slug}>Pilih varian <ArrowUpRight size={13} aria-hidden="true" /></a>}
+  </div>
+</article>

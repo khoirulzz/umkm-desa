@@ -1,0 +1,8 @@
+[package]
+name = "pasar-application"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+pasar-domain = { path = "../domain" }
+pasar-contracts = { path = "../contracts" }

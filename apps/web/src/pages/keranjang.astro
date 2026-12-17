@@ -1,0 +1,8 @@
+---
+import Site from '../layouts/Site.astro';
+import Cart from '../islands/Cart.svelte';
+import { isDemo } from '../lib/server';
+---
+<Site title="Keranjang" privatePage demo={isDemo()}>
+  <div class="container-page py-6 md:py-9"><h1 class="mb-5">Keranjang</h1><Cart client:load /></div>
+</Site>

@@ -1,0 +1,10 @@
+---
+import { CookingPot, CupSoda, Wheat, Sprout, Shirt, PanelsTopLeft, LayoutGrid } from '@lucide/astro';
+import type { Category } from '@pasar-desa/api-client';
+const { categories } = Astro.props as { categories:Category[] };
+const icons = { makanan:CookingPot,minuman:CupSoda,sembako:Wheat,pertanian:Sprout,fashion:Shirt,kerajinan:PanelsTopLeft };
+---
+<ul class="category-grid">
+  {categories.map((category) => { const Icon = icons[category.slug as keyof typeof icons] ?? LayoutGrid;
+    return <li><a class="category-link" href={'/kategori/' + category.slug}><Icon size={23} stroke-width={1.75} aria-hidden="true"/>{category.name}</a></li>; })}
+</ul>

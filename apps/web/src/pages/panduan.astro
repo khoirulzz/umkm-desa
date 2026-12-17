@@ -1,0 +1,15 @@
+---
+export const prerender = true;
+import Site from '../layouts/Site.astro';
+---
+<Site title="Panduan">
+  <article class="container-page py-7 md:py-10"><div class="prose-page max-w-2xl">
+    <h1>Panduan</h1>
+    <h2>Belanja dari toko desa</h2><ol class="list-decimal space-y-2 pl-6">
+      <li>Pilih produk dan jumlah, lalu masukkan ke keranjang.</li><li>Checkout dari satu toko. Masuk dan pilih ambil sendiri atau antar jika area tersedia.</li>
+      <li>Periksa total, buat pesanan, dan tunggu konfirmasi toko. Bayar tunai saat barang diterima atau diambil.</li>
+    </ol>
+    <h2>Mulai berjualan</h2><p>Masuk dan isi profil usaha untuk diperiksa pengelola. Setelah toko aktif, tambahkan produk, foto, harga, dan stok.</p>
+    <div class="form-actions"><a class="button" href="/produk">Cari produk</a><a class="button button-secondary" href="/akun/pengajuan-toko">Ajukan toko</a></div>
+  </div></article>
+</Site>

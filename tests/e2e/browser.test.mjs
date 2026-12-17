@@ -1,0 +1,57 @@
+import assert from 'node:assert/strict';
+import { existsSync, mkdirSync } from 'node:fs';
+import { test } from 'node:test';
+import { chromium, expect } from '@playwright/test';
+import { runtime } from './harness.mjs';
+
+test('responsive storefront, keyboard navigation, cart and checkout', {timeout:420_000}, async (test) => {
+  const instance = await runtime();
+  test.after(() => instance.close());
+  const executablePath = existsSync('/usr/bin/chromium') ? '/usr/bin/chromium' : undefined;
+  const browser = await chromium.launch({executablePath});
+  test.after(() => browser.close());
+  const {base,users} = instance;
+  const screenshotDirectory = 'test-results';
+  mkdirSync(screenshotDirectory,{recursive:true});
+  const desktop = await browser.newPage({viewport:{width:1440,height:1000}});
+  await desktop.goto(base);
+  await expect(desktop.getByRole('heading',{name:'Belanja dekat, dukung usaha lokal.'})).toBeVisible();
+  await desktop.screenshot({path:screenshotDirectory+'/desktop.png',fullPage:true});
+  await desktop.close();
+
+  const page = await browser.newPage({viewport:{width:360,height:800},isMobile:true,hasTouch:true});
+  const scriptErrors = [];
+  page.on('pageerror',(error) => scriptErrors.push(error.message));
+  await page.goto(base);
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('link',{name:'Lewati ke konten'})).toBeFocused();
+  await page.getByRole('link',{name:'Lewati ke konten'}).blur();
+  for (const width of [320,360,390,430,768,1024,1440]) {
+    await page.setViewportSize({width,height:800});
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),true,'Horizontal overflow at '+width);
+  }
+  await page.setViewportSize({width:360,height:800});
+  await page.screenshot({path:screenshotDirectory+'/mobile.png',fullPage:true});
+  await page.getByRole('link',{name:'Keripik Singkong',exact:true}).click();
+  await page.getByLabel('Varian').selectOption('demo-var-2');
+  await expect(page.getByText('Rp9.000',{exact:true})).toBeVisible();
+  await page.getByRole('button',{name:'Tambah ke keranjang'}).click();
+  await expect(page.getByText('Produk ditambahkan ke keranjang.')).toBeVisible();
+  await page.getByRole('link',{name:'Lihat keranjang'}).click();
+  await expect(page.getByRole('heading',{name:'Dapur Melati'})).toBeVisible();
+  await page.getByRole('link',{name:'Checkout toko ini'}).click();
+  await expect(page.getByRole('heading',{name:'Masuk ke Pasar Desa'})).toBeVisible();
+  const buyer=users['test-buyer-1'];
+  const cookieOrigin = base.replace('http:','https:')+'/';
+  await page.context().addCookies([
+    {name:'__Host-pasar_session',value:buyer.token,url:cookieOrigin,secure:true,httpOnly:true,sameSite:'Lax'},
+    {name:'__Host-pasar_csrf',value:buyer.csrf,url:cookieOrigin,secure:true,sameSite:'Lax'},
+  ]);
+  await page.goto(base+'/checkout?toko=demo-store-1');
+  await expect(page.getByRole('heading',{name:'Checkout'})).toBeVisible();
+  await page.getByLabel('Nomor HP').fill('08000000000');
+  await page.getByRole('button',{name:/Buat pesanan/}).click();
+  await expect(page.getByRole('heading',{name:'Detail pesanan'})).toBeVisible();
+  await expect(page.getByText('Menunggu konfirmasi toko',{exact:true}).first()).toBeVisible();
+  assert.deepEqual(scriptErrors,[]);
+});

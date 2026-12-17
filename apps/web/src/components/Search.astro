@@ -1,0 +1,10 @@
+---
+import { Search } from '@lucide/astro';
+const { value = '', inputId = 'pencarian' } = Astro.props;
+---
+<form class="search-bar" action="/cari" role="search">
+  <Search size={19} class="shrink-0" aria-hidden="true" />
+  <label class="sr-only" for={inputId}>Cari produk atau UMKM</label>
+  <input id={inputId} type="search" name="q" value={value} maxlength="80" placeholder="Cari produk atau UMKM" />
+  <button class="search-submit" type="submit" aria-label="Cari">Cari</button>
+</form>
