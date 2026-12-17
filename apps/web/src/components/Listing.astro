@@ -50,19 +50,19 @@ const schema = category ? {'@context':'https://schema.org','@type':'BreadcrumbLi
         <form action={path} class="stack">
           <h2 class="flex items-center gap-2 text-base!"><SlidersHorizontal size={18} aria-hidden="true" /> Filter produk</h2>
           {q && <input type="hidden" name="q" value={q} />}
-          {!category && <label class="field">Kategori<select name="category">
+          {!category && <div class="field"><label for="filter-category">Kategori</label><select id="filter-category" name="category">
             <option value="">Semua kategori</option>
             {(categories.data ?? []).map((entry) => <option value={entry.slug} selected={selected === entry.slug}>{entry.name}</option>)}
-          </select></label>}
-          {!store && <label class="field">Toko<select name="store">
+          </select></div>}
+          {!store && <div class="field"><label for="filter-store">Toko</label><select id="filter-store" name="store">
             <option value="">Semua toko</option>
             {(stores.data ?? []).map((entry) => <option value={entry.slug} selected={brand === entry.slug}>{entry.name}</option>)}
-          </select></label>}
-          <label class="field">Urutkan<select name="sort">
+          </select></div>}
+          <div class="field"><label for="filter-sort">Urutkan</label><select id="filter-sort" name="sort">
             <option value="latest" selected={sort === 'latest'}>Terbaru</option>
             <option value="price_asc" selected={sort === 'price_asc'}>Harga terendah</option>
             <option value="price_desc" selected={sort === 'price_desc'}>Harga tertinggi</option>
-          </select></label>
+          </select></div>
           <button class="button" type="submit">Tampilkan</button>
           {filtered && <a class="quiet-link" href={path}>Bersihkan filter</a>}
         </form>
