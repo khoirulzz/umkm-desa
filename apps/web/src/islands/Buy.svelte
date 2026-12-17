@@ -1,10 +1,12 @@
 <script lang="ts">
   import { Package, Share2, Minus, Plus, ShoppingBag } from '@lucide/svelte';
   import type { ProductDetail } from '@pasar-desa/api-client';
-  import type { Snippet } from 'svelte';
+  import { onMount, type Snippet } from 'svelte';
   import { addCart } from '../lib/cart';
   import { money } from '../lib/browser';
   let { item, canonical, children }: { item:ProductDetail;canonical:string;children?:Snippet } = $props();
+  let ready = $state(false);
+  onMount(() => { ready = true; });
   let selected = $state('');
   const variant = $derived(item.variants.find((option) => option.id === selected) ?? item.variants.find((option) => option.stock > 0) ?? item.variants[0]);
   let quantity = $state(1);
@@ -21,7 +23,7 @@
     }
   }
   function add(go = false) {
-    if (!variant || !max) return;
+    if (!ready || !variant || !max) return;
     try {
       if (go) {
         location.assign('/checkout?toko='+encodeURIComponent(item.store_id)+'&varian='+encodeURIComponent(variant.id)+'&jumlah='+quantity);
@@ -44,7 +46,7 @@
     {#if item.images.length > 1}
       <div class="mt-3 flex flex-wrap gap-2" aria-label="Galeri foto">
         {#each item.images as image,index (image.url)}
-          <button type="button" class="size-14 overflow-hidden rounded-md border border-control-border aria-pressed:ring-2 aria-pressed:ring-primary" aria-label={'Lihat foto '+(index+1)} aria-pressed={photo === index} onclick={() => photo = index}>
+          <button type="button" class="size-14 overflow-hidden rounded-md border border-control-border aria-pressed:ring-2 aria-pressed:ring-primary" aria-label={'Lihat foto '+(index+1)} aria-pressed={photo === index} disabled={!ready} onclick={() => photo = index}>
             <img class="size-full object-cover" src={image.url} alt="" loading="lazy" />
           </button>
         {/each}
@@ -53,25 +55,26 @@
   </div>
   <div class="stack content-start">
     <div>
-      <div class="flex items-start justify-between gap-2"><h1 class="text-wrap">{item.name}</h1><button class="icon-button shrink-0" type="button" aria-label="Bagikan produk" onclick={share}><Share2 size={20} aria-hidden="true" /></button></div>
+      <div class="flex items-start justify-between gap-2"><h1 class="text-wrap">{item.name}</h1><button class="icon-button shrink-0" type="button" aria-label="Bagikan produk" disabled={!ready} onclick={share}><Share2 size={20} aria-hidden="true" /></button></div>
       <p class="price mt-2 text-[28px] md:text-[32px]">{money(variant?.price_idr ?? item.price_idr)}</p>
       <p class="chip mt-2" aria-live="polite">{variant?.stock ? 'Stok tersedia' : 'Stok sedang habis'}</p>
     </div>
     {#if item.variants.length > 1}
-      <label class="field">Varian<select value={variant?.id} onchange={(event) => { selected = event.currentTarget.value; quantity = 1; }}>
+      <label class="field">Varian<select value={variant?.id} disabled={!ready} onchange={(event) => { selected = event.currentTarget.value; quantity = 1; }}>
         {#each item.variants as option (option.id)}<option value={option.id}>{option.label}{option.stock ? '' : ' (habis)'}</option>{/each}
       </select></label>
     {/if}
     <div class="flex items-center gap-2">
       <span class="text-sm font-bold">Jumlah</span>
-      <button class="icon-button border border-control-border" type="button" aria-label="Kurangi jumlah" disabled={quantity <= 1 || !max} onclick={() => quantity--}><Minus size={17} aria-hidden="true"/></button>
+      <button class="icon-button border border-control-border" type="button" aria-label="Kurangi jumlah" disabled={!ready || quantity <= 1 || !max} onclick={() => quantity--}><Minus size={17} aria-hidden="true"/></button>
       <output class="min-w-8 text-center">{quantity}</output>
-      <button class="icon-button border border-control-border" type="button" aria-label="Tambah jumlah" disabled={quantity >= max} onclick={() => quantity++}><Plus size={17} aria-hidden="true"/></button>
+      <button class="icon-button border border-control-border" type="button" aria-label="Tambah jumlah" disabled={!ready || quantity >= max} onclick={() => quantity++}><Plus size={17} aria-hidden="true"/></button>
     </div>
     <div class="sticky-actions">
+      {#if !ready}<p class="muted mb-2" role="status">Menyiapkan pilihan produk…</p>{/if}
       <div class="form-actions">
-        <button class="button button-secondary" type="button" disabled={!max} onclick={() => add()}><ShoppingBag size={17} aria-hidden="true"/> Tambah ke keranjang</button>
-        <button class="button" type="button" disabled={!max} onclick={() => add(true)}>Beli sekarang</button>
+        <button class="button button-secondary" type="button" disabled={!ready || !max} onclick={() => add()}><ShoppingBag size={17} aria-hidden="true"/> Tambah ke keranjang</button>
+        <button class="button" type="button" disabled={!ready || !max} onclick={() => add(true)}>Beli sekarang</button>
         {#if item.store.public_contact}
           <a class="quiet-link" href={'https://wa.me/'+item.store.public_contact.replace(/^0/,'62').replace(/^\+/,'')}>Hubungi penjual</a>
         {/if}
