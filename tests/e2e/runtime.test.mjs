@@ -125,12 +125,40 @@ test('Cloudflare Workers, D1 and R2 marketplace flows', {timeout:420_000}, async
     assert.equal(published.data.status,'published',JSON.stringify(published));
     const product = await api('/catalog/products/'+draft.data.slug);
     assert.equal(product.data.stock,3);
-    assert.equal((await fetch(base+product.data.image)).headers.get('content-type'),'image/jpeg');
+    const imageUrl = new URL(product.data.image,base);
+    assert.equal(imageUrl.origin,base);
+    assert.equal((await fetch(imageUrl)).headers.get('content-type'),'image/jpeg');
+    assert.ok((await api('/catalog/sitemap?limit=50')).data.some((row) => row.path === '/produk/'+draft.data.slug));
     const adjusted = await submit('/seller/variants/'+draft.data.variants[0].id+'/adjust-stock',applicant,
       {delta:-1,version:published.data.variants[0].version,reason:'Tes stok',idempotency_key:randomUUID()});
     assert.equal(adjusted.data.stock,2);
     assert.equal((await submit('/admin/products/'+draft.data.id+'/moderate',admin,{version:published.data.version,action:'block',reason:'Moderasi uji'})).data.status,'blocked');
     assert.equal((await api('/catalog/products/'+draft.data.slug)).status,404);
+    assert.equal((await fetch(imageUrl,{cache:'no-store'})).status,404);
+    assert.ok(!(await api('/catalog/sitemap?limit=50')).data.some((row) => row.path === '/produk/'+draft.data.slug));
     assert.ok((await api('/admin/audit',{user:admin})).data.length>=2);
+  });
+
+  await test.test('private cache, logout revocation and expired sessions', async () => {
+    assert.equal((await api('/me')).status,401);
+    const profile = await api('/me',{user:buyer});
+    assert.equal(profile.status,200);
+    assert.match(profile.headers.get('cache-control'),/no-store/i);
+    if (!apiOnly) {
+      const page = await fetch(base+'/akun/pesanan',{redirect:'manual'});
+      assert.match(page.headers.get('cache-control'),/no-store/i);
+      assert.match(page.headers.get('x-robots-tag'),/noindex/i);
+    }
+    assert.equal((await api('/auth/session',{user:buyer,method:'DELETE',csrf:false})).status,403);
+    assert.equal((await api('/me',{user:buyer})).status,200);
+    const logout = await api('/auth/session',{user:buyer,method:'DELETE'});
+    assert.equal(logout.status,200);
+    assert.equal(logout.data.signed_in,false);
+    assert.equal((await api('/me',{user:buyer})).status,401);
+    assert.equal((await api('/orders',{user:buyer})).status,401);
+    assert.equal((await api('/me',{user:other})).status,200);
+    instance.sql("UPDATE sessions SET expires_at=0 WHERE user_id='test-buyer-2';");
+    assert.equal((await api('/me',{user:other})).status,401);
+    assert.equal((await api('/orders',{user:other})).status,401);
   });
 });
