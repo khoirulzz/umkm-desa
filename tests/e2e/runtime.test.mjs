@@ -207,6 +207,53 @@ test('Cloudflare Workers, D1 and R2 marketplace flows', {timeout:420_000}, async
     assert.equal(await stock(),initial-1);
   });
 
+  await test.test('scheduled expiry releases only overdue orders and never releases stock twice', async () => {
+    const input = checkout('demo-var-2');
+    const stock = async () => (await api('/catalog/products/keripik-singkong')).data.variants.find((row) => row.id==='demo-var-2').stock;
+    const initial = await stock();
+    const create = async (user) => {
+      const response = await submit('/orders',user,await getQuote(user,input),randomUUID());
+      assert.equal(response.status,201,JSON.stringify(response));
+      return response.data;
+    };
+    const overdue = await create(buyer);
+    const fresh = await create(other);
+    assert.equal(await stock(),initial-2);
+
+    // Advance just this fixture's deadline, without bypassing the Worker transition.
+    assert.match(overdue.id,/^[a-zA-Z0-9_-]+$/);
+    instance.sql("UPDATE orders SET confirm_by=" + (Date.now()-1000) + " WHERE id='" + overdue.id + "';");
+    const readOrder = async (id,user) => {
+      const response = await api('/orders/'+id,{user});
+      assert.equal(response.status,200,JSON.stringify(response));
+      return response.data;
+    };
+    assert.equal((await readOrder(overdue.id,buyer)).status,'pending');
+
+    // Wrangler's local-only Explorer targets the Rust Worker even when Astro is first.
+    const runCron = async () => {
+      const response = await fetch(base+'/cdn-cgi/local/explorer/api/local/scheduled?worker=pasar-api-local',{
+        method:'POST',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({cron:'*/10 * * * *'}),signal:AbortSignal.timeout(15_000),
+      });
+      assert.ok(response.ok,(await response.text()).slice(0,500));
+    };
+    await runCron();
+    const expired = await readOrder(overdue.id,buyer);
+    assert.equal(expired.status,'expired');
+    assert.equal(expired.payment_status,'void');
+    assert.equal(expired.version,overdue.version+1);
+    assert.equal((await readOrder(fresh.id,other)).status,'pending');
+    assert.equal(await stock(),initial-1);
+
+    await runCron();
+    assert.equal((await readOrder(overdue.id,buyer)).version,expired.version);
+    assert.equal((await readOrder(fresh.id,other)).status,'pending');
+    assert.equal(await stock(),initial-1);
+    assert.equal((await submit('/orders/'+fresh.id+'/cancel',other,{version:fresh.version})).status,200);
+    assert.equal(await stock(),initial);
+  });
+
   await test.test('private cache, logout revocation and expired sessions', async () => {
     assert.equal((await api('/me')).status,401);
     const profile = await api('/me',{user:buyer});
