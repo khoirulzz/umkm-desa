@@ -125,12 +125,108 @@ test('Cloudflare Workers, D1 and R2 marketplace flows', {timeout:420_000}, async
     assert.equal(published.data.status,'published',JSON.stringify(published));
     const product = await api('/catalog/products/'+draft.data.slug);
     assert.equal(product.data.stock,3);
-    assert.equal((await fetch(base+product.data.image)).headers.get('content-type'),'image/jpeg');
+    const imageUrl = new URL(product.data.image,base);
+    assert.equal(imageUrl.origin,base);
+    assert.equal((await fetch(imageUrl)).headers.get('content-type'),'image/jpeg');
+    assert.ok((await api('/catalog/sitemap?limit=50')).data.some((row) => row.path === '/produk/'+draft.data.slug));
     const adjusted = await submit('/seller/variants/'+draft.data.variants[0].id+'/adjust-stock',applicant,
       {delta:-1,version:published.data.variants[0].version,reason:'Tes stok',idempotency_key:randomUUID()});
     assert.equal(adjusted.data.stock,2);
     assert.equal((await submit('/admin/products/'+draft.data.id+'/moderate',admin,{version:published.data.version,action:'block',reason:'Moderasi uji'})).data.status,'blocked');
     assert.equal((await api('/catalog/products/'+draft.data.slug)).status,404);
+    assert.equal((await fetch(imageUrl,{cache:'no-store'})).status,404);
+    assert.ok(!(await api('/catalog/sitemap?limit=50')).data.some((row) => row.path === '/produk/'+draft.data.slug));
     assert.ok((await api('/admin/audit',{user:admin})).data.length>=2);
+  });
+
+  await test.test('reject, illegal transitions, notifications and suspended store rules', async () => {
+    const input = checkout('demo-var-2');
+    const stock = async () => (await api('/catalog/products/keripik-singkong')).data.variants.find((row) => row.id==='demo-var-2').stock;
+    const initial = await stock();
+    const created = await submit('/orders',buyer,await getQuote(buyer,input),randomUUID());
+    assert.equal(created.status,201,JSON.stringify(created));
+    const order = created.data;
+    const path = '/seller/orders/'+order.id+'/transition';
+    assert.equal(await stock(),initial-1);
+    const illegal = await submit(path,seller,{version:order.version,action:'complete',confirmed:true});
+    assert.equal(illegal.status,409);
+    assert.equal(illegal.problem.code,'INVALID_TRANSITION');
+    const notice = (await api('/notifications',{user:seller})).data.find((row) => row.resource_id===order.id && row.kind==='order_new');
+    assert.ok(notice);
+    const unread = (await api('/notifications/unread',{user:seller})).data.unread;
+    const firstNoticePage = await api('/notifications?limit=1',{user:seller});
+    assert.equal(firstNoticePage.status,200);
+    assert.ok(firstNoticePage.page.next_cursor);
+    const nextNoticePage = await api('/notifications?limit=1&cursor='+encodeURIComponent(firstNoticePage.page.next_cursor),{user:seller});
+    assert.equal(nextNoticePage.status,200,JSON.stringify(nextNoticePage));
+    assert.equal(nextNoticePage.data.length,1);
+    assert.notEqual(nextNoticePage.data[0].id,firstNoticePage.data[0].id);
+    const noticePath = '/notifications/'+encodeURIComponent(notice.id)+'/read';
+    assert.equal((await submit(noticePath,other,{})).status,404);
+    assert.equal((await submit(noticePath,seller,{})).status,200);
+    assert.equal((await api('/notifications/unread',{user:seller})).data.unread,unread-1);
+    assert.equal((await submit('/notifications/'+notice.id+'/read',seller,{})).status,200);
+    assert.equal((await api('/notifications/unread',{user:seller})).data.unread,unread-1);
+    assert.equal((await submit('/notifications/'+encodeURIComponent(notice.id).replaceAll('%3A','%3a')+'/read',seller,{})).status,200);
+    assert.equal((await submit('/notifications/'+encodeURIComponent(notice.id+'/extra')+'/read',seller,{})).status,404);
+    assert.equal((await submit(path,seller,{version:order.version,action:'reject'})).status,422);
+    const rejected = await submit(path,seller,{version:order.version,action:'reject',reason:'Stok fisik tidak tersedia'});
+    assert.equal(rejected.status,200,JSON.stringify(rejected));
+    assert.equal(rejected.data.status,'rejected');
+    assert.equal(rejected.data.payment_status,'void');
+    assert.equal(await stock(),initial);
+    assert.equal((await submit(path,seller,{version:rejected.data.version,action:'reject',reason:'Percobaan ulang'})).status,409);
+    assert.equal(await stock(),initial);
+    assert.ok((await api('/notifications',{user:buyer})).data.some((row) => row.resource_id===order.id && row.kind==='order_rejected'));
+
+    const ongoing = await submit('/orders',buyer,await getQuote(buyer,input),randomUUID());
+    assert.equal(ongoing.status,201,JSON.stringify(ongoing));
+    const activePath = '/seller/orders/'+ongoing.data.id+'/transition';
+    const accepted = await submit(activePath,seller,{version:ongoing.data.version,action:'accept'});
+    assert.equal(accepted.status,200,JSON.stringify(accepted));
+    const pending = await submit('/orders',other,await getQuote(other,input),randomUUID());
+    assert.equal(pending.status,201,JSON.stringify(pending));
+    const decisionPath = '/admin/stores/demo-store-1/decision';
+    const suspended = await submit(decisionPath,admin,{version:1,action:'suspend',reason:'Pengujian moderasi toko'});
+    assert.equal(suspended.status,200,JSON.stringify(suspended));
+    assert.equal((await api('/catalog/stores/dapur-melati')).status,404);
+    assert.equal((await api('/catalog/products/keripik-singkong')).status,404);
+    assert.equal((await submit('/checkout/quote',buyer,input)).status,409);
+    const pendingPath = '/seller/orders/'+pending.data.id+'/transition';
+    assert.equal((await submit(pendingPath,seller,{version:pending.data.version,action:'accept'})).status,409);
+    const released = await submit(pendingPath,seller,{version:pending.data.version,action:'reject',reason:'Toko ditangguhkan'});
+    assert.equal(released.status,200,JSON.stringify(released));
+    let version = accepted.data.version;
+    for (const action of ['prepare','ready','complete']) {
+      const moved = await submit(activePath,seller,{version,action,confirmed:action==='complete'});
+      assert.equal(moved.status,200,JSON.stringify(moved));
+      version = moved.data.version;
+    }
+    const reinstated = await submit(decisionPath,admin,{version:suspended.data.version,action:'reinstate'});
+    assert.equal(reinstated.status,200,JSON.stringify(reinstated));
+    assert.equal(await stock(),initial-1);
+  });
+
+  await test.test('private cache, logout revocation and expired sessions', async () => {
+    assert.equal((await api('/me')).status,401);
+    const profile = await api('/me',{user:buyer});
+    assert.equal(profile.status,200);
+    assert.match(profile.headers.get('cache-control'),/no-store/i);
+    if (!apiOnly) {
+      const page = await fetch(base+'/akun/pesanan',{redirect:'manual'});
+      assert.match(page.headers.get('cache-control'),/no-store/i);
+      assert.match(page.headers.get('x-robots-tag'),/noindex/i);
+    }
+    assert.equal((await api('/auth/session',{user:buyer,method:'DELETE',csrf:false})).status,403);
+    assert.equal((await api('/me',{user:buyer})).status,200);
+    const logout = await api('/auth/session',{user:buyer,method:'DELETE'});
+    assert.equal(logout.status,200);
+    assert.equal(logout.data.signed_in,false);
+    assert.equal((await api('/me',{user:buyer})).status,401);
+    assert.equal((await api('/orders',{user:buyer})).status,401);
+    assert.equal((await api('/me',{user:other})).status,200);
+    instance.sql("UPDATE sessions SET expires_at=0 WHERE user_id='test-buyer-2';");
+    assert.equal((await api('/me',{user:other})).status,401);
+    assert.equal((await api('/orders',{user:other})).status,401);
   });
 });

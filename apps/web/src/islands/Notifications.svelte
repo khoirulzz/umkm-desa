@@ -19,7 +19,7 @@
   }
   async function open(row:Notice) {
     try {
-      await request('/notifications/'+row.id+'/read',{method:'POST'});
+      await request('/notifications/'+encodeURIComponent(row.id)+'/read',{method:'POST'});
       if (row.kind === 'order_new' || row.kind.startsWith('order_seller_')) location.assign('/jual/pesanan/'+row.resource_id);
       else if (row.kind.startsWith('order_')) location.assign('/akun/pesanan/'+row.resource_id);
       else if (row.kind === 'store_application' && canReview) location.assign('/admin/verifikasi');

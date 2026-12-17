@@ -119,6 +119,14 @@ pub fn encode_cursor(value: &Value) -> String {
 }
 
 pub fn cursor(req: &Request, default_key: i64) -> ApiResult<(i64, String, usize)> {
+    cursor_with_id(req, default_key, pasar_application::valid_id)
+}
+
+pub fn cursor_with_id(
+    req: &Request,
+    default_key: i64,
+    valid_id: impl Fn(&str) -> bool,
+) -> ApiResult<(i64, String, usize)> {
     use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
     let url = req.url()?;
     let mut key = default_key;
@@ -132,7 +140,7 @@ pub fn cursor(req: &Request, default_key: i64) -> ApiResult<(i64, String, usize)
                 }
                 let decoded = URL_SAFE_NO_PAD.decode(value.as_ref()).map_err(|_| BAD)?;
                 (key, id) = serde_json::from_slice(&decoded).map_err(|_| BAD)?;
-                if !pasar_application::valid_id(&id) {
+                if !valid_id(&id) {
                     return Err(BAD);
                 }
             }

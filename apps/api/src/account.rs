@@ -2,13 +2,18 @@ use crate::{auth::User, http::*};
 use serde_json::{Value, json};
 use worker::*;
 
+// Notification IDs include compound event keys separated by colons.
+fn valid_notice_id(value: &str) -> bool {
+    value.len() <= 160 && value.split(':').all(pasar_application::valid_id)
+}
+
 pub async fn notifications(
     req: &Request,
     db: &D1Database,
     village: &str,
     user: &User,
 ) -> ApiResult<Response> {
-    let (key, id, limit) = cursor(req, 9_000_000_000_000_000)?;
+    let (key, id, limit) = cursor_with_id(req, 9_000_000_000_000_000, valid_notice_id)?;
     let result = rows(
         db,
         "SELECT id,kind,resource_id,read_at,created_at,created_at sort_key
@@ -32,6 +37,11 @@ pub async fn unread(db: &D1Database, village: &str, user: &User) -> ApiResult<Re
 }
 
 pub async fn read(db: &D1Database, village: &str, user: &User, id: &str) -> ApiResult<Response> {
+    // Decode only the delimiter in our generated IDs, never encoded path separators.
+    let id = id.replace("%3A", ":").replace("%3a", ":");
+    if !valid_notice_id(&id) {
+        return Err(MISSING);
+    }
     if write(db,"UPDATE notifications SET read_at=coalesce(read_at,?1) WHERE village_id=?2 AND user_id=?3 AND id=?4",
         json!([now(),village,user.id,id])).await?!=1 { return Err(MISSING); }
     json_ok(json!({"read":true}))
