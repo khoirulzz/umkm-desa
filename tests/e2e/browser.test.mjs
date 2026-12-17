@@ -21,7 +21,9 @@ test('responsive storefront, keyboard navigation, cart and checkout', {timeout:4
 
   const page = await browser.newPage({viewport:{width:360,height:800},isMobile:true,hasTouch:true});
   const scriptErrors = [];
-  page.on('pageerror',(error) => scriptErrors.push(error.message));
+  page.on('pageerror',(error) => { scriptErrors.push(error.message); console.error('Browser error:',error.message); });
+  page.on('console',(message) => { if (message.type() === 'error') console.error('Browser console:',message.text()); });
+  page.on('requestfailed',(request) => console.error('Browser request failed:',request.method(),new URL(request.url()).pathname,request.failure()?.errorText));
   await page.goto(base);
   await page.keyboard.press('Tab');
   await expect(page.getByRole('link',{name:'Lewati ke konten'})).toBeFocused();
@@ -33,7 +35,15 @@ test('responsive storefront, keyboard navigation, cart and checkout', {timeout:4
   await page.setViewportSize({width:360,height:800});
   await page.screenshot({path:screenshotDirectory+'/mobile.png',fullPage:true});
   await page.getByRole('link',{name:'Keripik Singkong',exact:true}).click();
-  await page.getByLabel('Varian').selectOption('demo-var-2');
+  const variant = page.getByLabel('Varian');
+  await expect(variant).toBeEnabled();
+  await expect(page.getByText('Rp8.000',{exact:true})).toBeVisible();
+  await variant.selectOption('demo-var-2');
+  await expect(variant).toHaveValue('demo-var-2');
+  await expect(page.getByText('Rp9.000',{exact:true})).toBeVisible();
+  await variant.selectOption('demo-var-1');
+  await expect(page.getByText('Rp8.000',{exact:true})).toBeVisible();
+  await variant.selectOption('demo-var-2');
   await expect(page.getByText('Rp9.000',{exact:true})).toBeVisible();
   await page.getByRole('button',{name:'Tambah ke keranjang'}).click();
   await expect(page.getByText('Produk ditambahkan ke keranjang.')).toBeVisible();
