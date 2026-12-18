@@ -28,6 +28,13 @@ jobs:
       - run: npm run check:contract
       - run: node --test tests/e2e/staging-smoke.test.mjs
       - run: npm run build
+      - name: Save staging-ready Web build
+        uses: actions/upload-artifact@v4
+        with:
+          name: pasar-web-build-${{ github.sha }}
+          retention-days: 7
+          if-no-files-found: error
+          path: apps/web/dist/
       - working-directory: apps/api
         run: worker-build --release
       - name: Save compiled API Worker modules
