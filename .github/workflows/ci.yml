@@ -49,3 +49,11 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: npm run test:runtime
       - run: npm run test:browser
+      - name: Save synthetic browser visual evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pasar-visual-qa-${{ github.sha }}
+          retention-days: 7
+          if-no-files-found: warn
+          path: test-results/*.png
