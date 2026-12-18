@@ -298,7 +298,7 @@ test('private staging media path serves only published images without caching', 
   const draft = await post('/seller/products',seller,{name:'Kue Foto Staging',description:'Foto pengujian di staging lokal',
     category_id:'makanan',variants:[{label:'Standar',price_idr:1000,stock:3}],
     images:[{media_id:uploaded.data.media_id,alt_text:'Foto pengujian staging'}]});
-  assert.equal(draft.status,201,JSON.stringify(draft));
+  assert.equal(draft.data?.status,'draft',JSON.stringify(draft));
   assert.equal((await readPublic()).status,404);
   const published = await post('/seller/products/'+draft.data.id+'/publish',seller,{version:draft.data.version});
   assert.equal(published.data.status,'published',JSON.stringify(published));
