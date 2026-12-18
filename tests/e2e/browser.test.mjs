@@ -98,4 +98,57 @@ test('responsive storefront, keyboard navigation, cart and checkout', {timeout:4
   await expect(page.getByRole('heading',{name:'Detail pesanan'})).toBeVisible();
   await expect(page.getByText('Menunggu konfirmasi toko',{exact:true}).first()).toBeVisible();
   assert.deepEqual(scriptErrors,[]);
+  const orderPath = new URL(page.url()).pathname;
+  const orderId = orderPath.split('/').at(-1);
+  assert.ok(orderPath.startsWith('/akun/pesanan/') && orderId);
+
+  await test.test('visual evidence across public, buyer, seller and admin routes', async () => {
+    const groups = [
+      [null, [
+        '/', '/produk', '/cari?q=keripik', '/cari?q=tidak-ada-hasil',
+        '/kategori/makanan', '/produk/keripik-singkong', '/produk/pisang-kepok',
+        '/toko', '/toko/dapur-melati', '/keranjang', '/masuk', '/tentang',
+        '/panduan', '/bantuan', '/privasi', '/ketentuan', ['/produk/tidak-ada',404]
+      ]],
+      ['test-buyer-1', ['/akun', '/akun/pesanan', orderPath, '/akun/notifikasi',
+        '/akun/pengajuan-toko', '/checkout?toko=demo-store-1', ['/admin',403]]],
+      ['demo-seller-1', ['/jual', '/jual/produk', '/jual/produk/baru',
+        '/jual/produk/demo-product-1', '/jual/pesanan', '/jual/pesanan/'+orderId,
+        '/jual/laporan', '/jual/toko']],
+      ['test-admin', ['/admin', '/admin/verifikasi', '/admin/toko',
+        '/admin/produk', '/admin/kategori', '/admin/wilayah',
+        '/admin/laporan', '/admin/audit']],
+    ];
+    let checked = 0;
+    for (const [role,routes] of groups) {
+      const audit = await browser.newPage({viewport:{width:360,height:800}});
+      const errors = [];
+      audit.on('pageerror',(error) => errors.push(error.message));
+      try {
+        if (role) {
+          const fixture = users[role];
+          await audit.context().addCookies([
+            {name:'__Host-pasar_session',value:fixture.token,url:cookieOrigin,secure:true,httpOnly:true,sameSite:'Lax'},
+            {name:'__Host-pasar_csrf',value:fixture.csrf,url:cookieOrigin,secure:true,sameSite:'Lax'},
+          ]);
+        }
+        for (const route of routes) {
+          const [path,want] = Array.isArray(route) ? route : [route,200];
+          const response = await audit.goto(base+path);
+          assert.equal(response?.status(),want,role+' '+path);
+          await expect(audit.getByRole('main')).toBeVisible();
+          for (const width of [360,768,1440]) {
+            await audit.setViewportSize({width,height:900});
+            const overflow = await audit.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
+            assert.equal(overflow,false,'Horizontal overflow: '+role+' '+path+' '+width);
+            const screen = (role||'public')+'-'+(path.replace(/[^a-z0-9]+/gi,'-').replace(/^-|-$/g,'')||'home')+'-'+width+'.png';
+            await audit.screenshot({path:screenshotDirectory+'/'+screen,fullPage:true,animations:'disabled'});
+            checked++;
+          }
+        }
+        assert.deepEqual(errors,[],String(role));
+      } finally { await audit.close(); }
+    }
+    console.log('Visual route/viewport checks:', checked);
+  });
 });
