@@ -19,7 +19,8 @@ async function availablePort() {
   return port;
 }
 
-export async function runtime({apiOnly=false} = {}) {
+export async function runtime({apiOnly=false, environment='local'} = {}) {
+  if (environment !== 'local' && !(environment === 'staging' && apiOnly)) throw new Error('Use staging simulation only with the local API worker.');
   mkdirSync(join(process.cwd(),'.wrangler'),{recursive:true});
   const directory = mkdtempSync(join(process.cwd(),'.wrangler','test-'));
   const settings = { ...process.env, WRANGLER_SEND_METRICS:'false', WRANGLER_HIDE_BANNER:'true' };
@@ -56,7 +57,8 @@ export async function runtime({apiOnly=false} = {}) {
     const port = await availablePort();
     const base = 'http://127.0.0.1:'+port;
     const configs = apiOnly ? ['-c',apiConfig] : ['-c',webConfig,'-c',apiConfig];
-    server = spawn(wrangler,['dev',...configs,'--ip','127.0.0.1','--port',String(port),'--persist-to',directory],
+    const variables = environment === 'staging' ? ['--var','ENVIRONMENT:staging','--var','APP_ORIGIN:'+base] : [];
+    server = spawn(wrangler,['dev',...configs,...variables,'--ip','127.0.0.1','--port',String(port),'--persist-to',directory],
       {env:settings,detached:process.platform !== 'win32',stdio:['ignore','pipe','pipe']});
     for (const stream of [server.stdout,server.stderr]) stream.on('data',(chunk) => {log=(log+chunk).slice(-12000);});
     const until = Date.now()+300_000;

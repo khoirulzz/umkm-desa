@@ -280,3 +280,38 @@ test('Cloudflare Workers, D1 and R2 marketplace flows', {timeout:420_000}, async
     assert.equal((await api('/orders',{user:other})).status,401);
   });
 });
+
+test('private staging media path serves only published images without caching', {timeout:420_000}, async (test) => {
+  const instance = await runtime({apiOnly:true,environment:'staging'});
+  test.after(() => instance.close());
+  const {api,base} = instance;
+  const seller = 'demo-seller-1';
+  const image = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGNQiXYGAAFpAMMbNxCuAAAAAElFTkSuQmCC','base64');
+  const post = (path,user,body) => api(path,{user,method:'POST',body});
+  const uploaded = await post('/seller/media',seller,image);
+  assert.equal(uploaded.status,201,JSON.stringify(uploaded));
+  const publicPath = '/api/v1/media/lambanggelun/demo-store-1/'+uploaded.data.media_id+'.jpg';
+  const readPublic = () => fetch(base+publicPath,{cache:'no-store'});
+  assert.equal((await readPublic()).status,404);
+  assert.equal((await fetch(base+uploaded.data.preview_url)).status,401);
+  assert.equal((await api('/seller/media/'+uploaded.data.media_id,{user:'demo-seller-2'})).status,404);
+  const draft = await post('/seller/products',seller,{name:'Kue Foto Staging',description:'Foto pengujian di staging lokal',
+    category_id:'makanan',variants:[{label:'Standar',price_idr:1000,stock:3}],
+    images:[{media_id:uploaded.data.media_id,alt_text:'Foto pengujian staging'}]});
+  assert.equal(draft.status,201,JSON.stringify(draft));
+  assert.equal((await readPublic()).status,404);
+  const published = await post('/seller/products/'+draft.data.id+'/publish',seller,{version:draft.data.version});
+  assert.equal(published.data.status,'published',JSON.stringify(published));
+  const product = await api('/catalog/products/'+draft.data.slug);
+  assert.equal(product.data.image,publicPath);
+  assert.equal(product.data.images[0].url,publicPath);
+  const delivered = await readPublic();
+  assert.equal(delivered.status,200);
+  assert.equal(delivered.headers.get('content-type'),'image/jpeg');
+  assert.equal(delivered.headers.get('cache-control'),'private, no-store');
+  assert.deepEqual([...new Uint8Array(await delivered.arrayBuffer()).slice(0,3)],[255,216,255]);
+  const blocked = await post('/admin/products/'+draft.data.id+'/moderate','test-admin',
+    {version:published.data.version,action:'block',reason:'Moderasi uji staging'});
+  assert.equal(blocked.data.status,'blocked',JSON.stringify(blocked));
+  assert.equal((await readPublic()).status,404);
+});
