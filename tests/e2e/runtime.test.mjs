@@ -121,6 +121,9 @@ test('Cloudflare Workers, D1 and R2 marketplace flows', {timeout:420_000}, async
     const draft = await submit('/seller/products',applicant,{name:'Kue Uji',description:'Kue pengujian katalog',category_id:'makanan',
       variants:[{label:'Standar',price_idr:1000,stock:3}],images:[{media_id:media.data.media_id,alt_text:'Foto pengujian'}]});
     assert.equal(draft.data.status,'draft',JSON.stringify(draft));
+    const privateImage = new URL('/api/v1/media/lambanggelun/'+applied.data.id+'/'+media.data.media_id+'.jpg',base);
+    assert.equal((await fetch(privateImage)).status,404);
+    assert.equal((await fetch(new URL(media.data.preview_url,base))).status,401);
     const published = await submit('/seller/products/'+draft.data.id+'/publish',applicant,{version:draft.data.version});
     assert.equal(published.data.status,'published',JSON.stringify(published));
     const product = await api('/catalog/products/'+draft.data.slug);
