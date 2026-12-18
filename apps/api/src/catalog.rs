@@ -45,8 +45,7 @@ pub fn media_url(env: &Env, key: &str) -> Option<String> {
     if let Some(origin) = setting(env, "MEDIA_BASE_URL") {
         return Some(format!("{}/{key}", origin.trim_end_matches('/')));
     }
-    (setting(env, "ENVIRONMENT").as_deref() == Some("local"))
-        .then(|| format!("/api/v1/media/{key}"))
+    crate::media::same_origin_enabled(env).then(|| format!("/api/v1/media/{key}"))
 }
 
 fn public_product(env: &Env, mut row: Value) -> Value {

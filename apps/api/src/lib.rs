@@ -120,7 +120,7 @@ async fn dispatch(
         (Method::Get, ["catalog", "areas"]) => return catalog::areas(&db, &village).await,
         (Method::Get, ["catalog", "sitemap"]) => return catalog::sitemap(req, &db, &village).await,
         (Method::Get, ["media", village_key, store_key, file])
-            if setting(env, "ENVIRONMENT").as_deref() == Some("local") =>
+            if media::same_origin_enabled(env) =>
         {
             let key = format!("{village_key}/{store_key}/{file}");
             if one(&db,"SELECT m.id FROM media_objects m JOIN product_images i ON i.media_id=m.id

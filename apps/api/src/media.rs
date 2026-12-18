@@ -87,6 +87,28 @@ pub async fn promote(env: &Env, key: &str) -> ApiResult<()> {
     Ok(())
 }
 
+pub fn same_origin_enabled(env: &Env) -> bool {
+    allows_same_origin(setting(env, "ENVIRONMENT").as_deref())
+}
+
+fn allows_same_origin(environment: Option<&str>) -> bool {
+    matches!(environment, Some("local" | "staging"))
+}
+
+#[cfg(test)]
+mod same_origin_tests {
+    use super::allows_same_origin;
+
+    #[test]
+    fn allowed_only_in_local_and_staging() {
+        assert!(allows_same_origin(Some("local")));
+        assert!(allows_same_origin(Some("staging")));
+        assert!(!allows_same_origin(Some("production")));
+        assert!(!allows_same_origin(Some("preview")));
+        assert!(!allows_same_origin(None));
+    }
+}
+
 pub async fn read(env: &Env, key: &str, public: bool) -> ApiResult<Response> {
     let bucket = if public {
         "MEDIA_PUBLIC"
@@ -103,9 +125,12 @@ pub async fn read(env: &Env, key: &str, public: bool) -> ApiResult<Response> {
     let mut response = Response::from_stream(payload)?;
     response.headers_mut().set("Content-Type", "image/jpeg")?;
     if public {
-        response
-            .headers_mut()
-            .set("Cache-Control", "public, max-age=31536000, immutable")?;
+        let cache = if setting(env, "ENVIRONMENT").as_deref() == Some("staging") {
+            "private, no-store"
+        } else {
+            "public, max-age=31536000, immutable"
+        };
+        response.headers_mut().set("Cache-Control", cache)?;
     }
     Ok(response)
 }
