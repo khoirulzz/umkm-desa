@@ -42,9 +42,6 @@ fn prefix(value: Option<String>) -> Option<String> {
 }
 
 pub fn media_url(env: &Env, key: &str) -> Option<String> {
-    if let Some(origin) = setting(env, "MEDIA_BASE_URL") {
-        return Some(format!("{}/{key}", origin.trim_end_matches('/')));
-    }
     crate::media::same_origin_enabled(env).then(|| format!("/api/v1/media/{key}"))
 }
 

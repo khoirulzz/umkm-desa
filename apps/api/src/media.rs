@@ -79,7 +79,7 @@ pub async fn promote(env: &Env, key: &str) -> ApiResult<()> {
         .put(key, payload)
         .http_metadata(HttpMetadata {
             content_type: Some("image/jpeg".into()),
-            cache_control: Some("public, max-age=31536000, immutable".into()),
+            cache_control: Some("private, no-store".into()),
             ..Default::default()
         })
         .execute()
@@ -92,7 +92,7 @@ pub fn same_origin_enabled(env: &Env) -> bool {
 }
 
 fn allows_same_origin(environment: Option<&str>) -> bool {
-    matches!(environment, Some("local" | "staging"))
+    matches!(environment, Some("local" | "staging" | "production"))
 }
 
 #[cfg(test)]
@@ -100,10 +100,10 @@ mod same_origin_tests {
     use super::allows_same_origin;
 
     #[test]
-    fn allowed_only_in_local_and_staging() {
+    fn allowed_only_in_deployed_marketplace_environments() {
         assert!(allows_same_origin(Some("local")));
         assert!(allows_same_origin(Some("staging")));
-        assert!(!allows_same_origin(Some("production")));
+        assert!(allows_same_origin(Some("production")));
         assert!(!allows_same_origin(Some("preview")));
         assert!(!allows_same_origin(None));
     }
@@ -125,12 +125,9 @@ pub async fn read(env: &Env, key: &str, public: bool) -> ApiResult<Response> {
     let mut response = Response::from_stream(payload)?;
     response.headers_mut().set("Content-Type", "image/jpeg")?;
     if public {
-        let cache = if setting(env, "ENVIRONMENT").as_deref() == Some("staging") {
-            "private, no-store"
-        } else {
-            "public, max-age=31536000, immutable"
-        };
-        response.headers_mut().set("Cache-Control", cache)?;
+        response
+            .headers_mut()
+            .set("Cache-Control", "private, no-store")?;
     }
     Ok(response)
 }

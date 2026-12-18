@@ -281,8 +281,8 @@ test('Cloudflare Workers, D1 and R2 marketplace flows', {timeout:420_000}, async
   });
 });
 
-test('private staging media path serves only published images without caching', {timeout:420_000}, async (test) => {
-  const instance = await runtime({apiOnly:true,environment:'staging'});
+async function verifyPrivatePublishedMedia(test, environment) {
+  const instance = await runtime({apiOnly:true,environment});
   test.after(() => instance.close());
   const {api,base} = instance;
   const seller = 'demo-seller-1';
@@ -314,4 +314,9 @@ test('private staging media path serves only published images without caching', 
     {version:published.data.version,action:'block',reason:'Moderasi uji staging'});
   assert.equal(blocked.data.status,'blocked',JSON.stringify(blocked));
   assert.equal((await readPublic()).status,404);
-});
+}
+
+for (const environment of ['staging','production']) {
+  test(`local ${environment} simulation serves only published photos without caching`, {timeout:420_000},
+    (test) => verifyPrivatePublishedMedia(test,environment));
+}

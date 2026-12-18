@@ -30,6 +30,16 @@ jobs:
       - run: npm run build
       - working-directory: apps/api
         run: worker-build --release
+      - name: Save compiled API Worker modules
+        uses: actions/upload-artifact@v4
+        with:
+          name: pasar-api-worker-${{ github.sha }}
+          retention-days: 7
+          if-no-files-found: error
+          path: |
+            apps/api/build/**/*.mjs
+            apps/api/build/**/*.js
+            apps/api/build/**/*.wasm
       - run: |
           test "$(wc -c < apps/api/build/index_bg.wasm)" -lt 3000000
           npm audit --audit-level=high

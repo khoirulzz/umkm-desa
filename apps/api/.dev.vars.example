@@ -7,7 +7,6 @@ FIREBASE_API_KEY=
 FIREBASE_AUTH_DOMAIN=
 # Set these after the relevant operator decisions.
 APP_ORIGIN=
-MEDIA_BASE_URL=
 SID_URL=
 SUPPORT_URL=
 CONFIRM_MINUTES=

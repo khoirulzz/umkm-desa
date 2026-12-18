@@ -16,7 +16,7 @@ flowchart TD
     API --> R2[(R2: media publik / staging)]
     API --> IDP[Managed Identity / JWKS]
     CRON[Scheduled event] --> API
-    U -->|Aset publik immutable| MEDIA[Media origin / CDN]
+    U -->|Foto publik, cek status| MEDIA[Endpoint media Worker]
     MEDIA --> R2
 ```
 
@@ -282,7 +282,7 @@ Header `Idempotency-Key: <uuid>`; server return 201 atau 200 untuk replay dengan
 
 ## 8. R2 dan pipeline media
 
-Gunakan bucket private staging dan media publik terpisah; hanya foto produk/profil/banner yang memang dimaksud publik. Upload melalui Rust Worker terotorisasi untuk MVP (batas 2 MB setelah kompresi client; max dimensi usulan 1600 px, thumbnail 320–640 px; 5 foto). Client compress WebP/JPEG, server tetap validasi magic bytes, ukuran, dimensi dan format, tolak SVG, HTML, file executable; jangan mempercayai MIME. Untuk decode penuh/strip EXIF jika diperlukan gunakan layanan image processing yang disetujui dan benchmark; jangan memaksa CPU free. Jika validasi tidak memadai, jangan publish. R2 staging private sampai lolos, object key random immutable per desa/toko, metadata D1 terkait. Public hanya file yang disanitasi; serve `Content-Type` benar dan `nosniff`, media origin tanpa cookie sesi. Public R2 custom domain untuk produksi atau dedicated media Worker; jangan pakai r2.dev sebagai production origin. Hapus orphan setelah grace period, jangan hapus media yang masih direferensi. Skenario upload berhasil/DB gagal → orphan cleanup; DB reference dibuat setelah object valid. Backup inventory objek terpisah dari D1; D1 restore tidak merestore R2.
+Gunakan bucket private staging dan media publik terpisah; hanya foto produk/profil/banner yang memang dimaksud publik. Upload melalui Rust Worker terotorisasi untuk MVP (batas 2 MB setelah kompresi client; max dimensi usulan 1600 px, thumbnail 320–640 px; 5 foto). Client compress WebP/JPEG, server tetap validasi magic bytes, ukuran, dimensi dan format, tolak SVG, HTML, file executable; jangan mempercayai MIME. Untuk decode penuh/strip EXIF jika diperlukan gunakan layanan image processing yang disetujui dan benchmark; jangan memaksa CPU free. Jika validasi tidak memadai, jangan publish. R2 staging private sampai lolos, object key random immutable per desa/toko, metadata D1 terkait. Public hanya file yang disanitasi; serve `Content-Type` benar dan `nosniff`, media origin tanpa cookie sesi. Gunakan Worker sebagai pintu akses media di staging dan produksi. Kedua bucket tetap privat, tanpa custom domain publik atau r2.dev. Worker mengecek foto dan produk masih terbit serta toko masih aktif pada setiap permintaan gambar. Gunakan `Cache-Control: private, no-store` agar moderasi berlaku saat tautan dibuka lagi. Hapus orphan setelah grace period, jangan hapus media yang masih direferensi. Skenario upload berhasil/DB gagal → orphan cleanup; DB reference dibuat setelah object valid. Backup inventory objek terpisah dari D1; D1 restore tidak merestore R2.
 
 ## 9. Rendering, SEO, cache dan PWA
 
