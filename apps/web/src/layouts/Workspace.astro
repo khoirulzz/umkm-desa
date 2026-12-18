@@ -1,7 +1,7 @@
 ---
 import Site from './Site.astro';
 import { isDemo } from '../lib/server';
-const { title, area = 'akun' } = Astro.props as {title:string;area?:'akun'|'jual'|'admin'};
+const { title, area = 'akun', showHeading = true } = Astro.props as {title:string;area?:'akun'|'jual'|'admin';showHeading?:boolean};
 const menus = {
   akun:[['/akun','Profil'],['/akun/pesanan','Pesanan'],['/akun/notifikasi','Notifikasi'],['/akun/pengajuan-toko','Mulai berjualan']],
   jual:[['/jual','Beranda'],['/jual/produk','Produk'],['/jual/pesanan','Pesanan'],['/jual/laporan','Laporan'],['/jual/toko','Toko']],
@@ -16,7 +16,7 @@ const current = menus[area].filter(([href]) => Astro.url.pathname === href || As
         {menus[area].map(([href,label]) => <a href={href} aria-current={href === current ? 'page' : undefined}>{label}</a>)}
         {area !== 'akun' && <a href="/">Kembali belanja</a>}
       </nav>
-      <section class="min-w-0"><h1 class="mb-5">{title}</h1><slot /></section>
+      <section class="min-w-0">{showHeading && <h1 class="mb-5">{title}</h1>}<slot /></section>
     </div>
   </div>
 </Site>

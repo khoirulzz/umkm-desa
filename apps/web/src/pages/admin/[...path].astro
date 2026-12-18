@@ -33,9 +33,10 @@ const next = new URL(Astro.url);
 if (list?.cursor) next.searchParams.set('cursor',list.cursor);
 const eventLabels: Record<string,string> = {catalog_view:'Katalog dibuka',product_view:'Detail produk dibuka',cart_add:'Produk masuk keranjang',checkout_start:'Checkout dimulai',order_created:'Pesanan dibuat',order_completed:'Pesanan selesai',seller_application_submitted:'Pengajuan toko',product_published:'Produk diterbitkan'};
 const labels = {open:'Terbuka',reviewing:'Sedang ditinjau',resolved:'Selesai'};
+const actionLabels: Record<string,string> = {approve:'Setujui pengajuan',reject:'Kembalikan pengajuan',suspend:'Tangguhkan toko',reinstate:'Aktifkan kembali toko',block:'Blokir produk',unblock:'Buka blokir produk',reviewing:'Tinjau pengaduan',resolved:'Selesaikan pengaduan',create:'Tambah',update:'Ubah'};
 const targetLabels = {store:'Toko',product:'Produk',order:'Pesanan',general:'Umum'};
 ---
-{!user.data?.admin ? <Site title="Akses pengelola" privatePage><Status status={status} /></Site> : <Workspace title={route?.[0] ?? 'Pengelola'} area="admin">
+{!user.data?.admin ? <Site title="Akses pengelola" privatePage><Status status={status} /></Site> : <Workspace title={route?.[0] ?? 'Pengelola'} area="admin" showHeading={status === 200}>
   {status !== 200 ? <Status status={status} /> : summary?.data ? <div class="stack">
     <div class="panel"><h2>{summary.data.pending} pengajuan menunggu verifikasi</h2><a class="button mt-3" href="/admin/verifikasi">Tinjau pengajuan</a></div>
     <div class="stats-grid">{[['Toko aktif',summary.data.stores],['Produk aktif',summary.data.products],['Laporan terbuka',summary.data.reports],['Pesanan berjalan',summary.data.processing],['Omzet tunai',money(summary.data.sales_idr)]].map(([label,value]) => <p class="panel"><strong class="price block text-xl">{value}</strong><span class="muted">{label}</span></p>)}</div>
@@ -50,12 +51,12 @@ const targetLabels = {store:'Toko',product:'Produk',order:'Pesanan',general:'Umu
       {review.data.pickup===1 && <p class="muted">Ambil sendiri · {review.data.pickup_instructions}</p>}
       {review.data.areas.map((area) => <p class="muted">{area.name} · {money(area.fee_idr)}</p>)}
       <h3>Riwayat verifikasi</h3>
-      {review.data.reviews.length ? review.data.reviews.map((item) => <p class="muted">{dateTime(item.created_at)} · {item.decision} {item.reason}</p>) : <p class="muted">Belum ada keputusan.</p>}
+      {review.data.reviews.length ? review.data.reviews.map((item) => <p class="muted">{dateTime(item.created_at)} · {actionLabels[item.decision] ?? item.decision} {item.reason}</p>) : <p class="muted">Belum ada keputusan.</p>}
     </section>}
     <section class="panel">
       {list?.data?.length ? list.data.map((row) => <article class="list-row">
         <div class="max-w-full min-w-0">
-          <h2 class="text-base!">{row.name ?? (section === 'audit' ? row.action : targetLabels[row.target_type as keyof typeof targetLabels] ?? 'Pengaduan')}</h2>
+          <h2 class="text-base!">{row.name ?? (section === 'audit' ? actionLabels[row.action ?? ''] ?? row.action : targetLabels[row.target_type as keyof typeof targetLabels] ?? 'Pengaduan')}</h2>
           {row.status && <span class="chip mt-1">{storeStatus[row.status] ?? productStatus[row.status] ?? labels[row.status as keyof typeof labels] ?? row.status}</span>}
           {row.active !== undefined && <span class="chip mt-1">{row.active ? 'Aktif' : 'Nonaktif'}</span>}
           {row.description && <p class="muted text-wrap mt-2 whitespace-pre-line">{row.description}</p>}

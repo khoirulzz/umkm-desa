@@ -2,7 +2,12 @@
   import { untrack } from 'svelte';
   import { onMount } from 'svelte';
   import type { Category, SellerProduct, Variant } from '@pasar-desa/api-client';
-  import { dateTime, errorMessage, money, productStatus, request } from '../lib/browser';
+  import { dateTime, errorMessage, money, orderStatus, productStatus, request } from '../lib/browser';
+  const movementLabels: Record<string,string> = {reserve:'Stok dipesan',release:'Stok dikembalikan',adjust:'Penyesuaian stok'};
+  function movementReason(kind:string, reason?:string|null) {
+    if (kind === 'release' && reason && orderStatus[reason]) return orderStatus[reason];
+    return reason || movementLabels[kind] || kind;
+  }
   let { initial, categories, readOnly }: {initial:SellerProduct|null;categories:Category[];readOnly:boolean} = $props();
   type EditVariant = { key:string; id?:string; label:string; price_idr:number; stock:number; version?:number };
   let product = $state(untrack(() => initial));
@@ -172,7 +177,7 @@
 </div>
 {#if product?.movements?.length}
   <section class="panel mt-4"><h2>Riwayat stok</h2>
-    {#each product.movements as row,index (index)}<div class="list-row"><p>{row.label} · {row.delta > 0 ? '+' : ''}{row.delta} <span class="muted">{row.reason ?? ''}</span></p><time class="muted" datetime={row.created_at}>{dateTime(row.created_at)}</time></div>{/each}
+    {#each product.movements as row,index (index)}<div class="list-row"><p>{row.label} · {row.delta > 0 ? '+' : ''}{row.delta} <span class="muted">{movementReason(row.kind,row.reason)}</span></p><time class="muted" datetime={row.created_at}>{dateTime(row.created_at)}</time></div>{/each}
   </section>
 {/if}
 <dialog bind:this={dialog} aria-labelledby="judul-stok" class="panel m-auto w-[min(92vw,490px)] backdrop:bg-black/40">

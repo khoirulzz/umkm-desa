@@ -22,7 +22,7 @@ const orders = section === 'pesanan' && !id && user.data ? await load<OrderSumma
 const status = !available ? 404 : user.status !== 200 ? user.status : order?.status ?? orders?.status ?? store?.status ?? 200;
 if (status !== 200) Astro.response.status = status;
 ---
-<Workspace title={title ?? 'Akun'}>
+<Workspace title={title ?? 'Akun'} showHeading={status === 200 && Boolean(user.data)}>
   {status !== 200 || !user.data ? <Status status={status} /> :
     section === '' ? <>
       <Profile profile={user.data} client:load />

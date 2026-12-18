@@ -114,7 +114,7 @@ test('responsive storefront, keyboard navigation, cart and checkout', {timeout:4
         '/akun/pengajuan-toko', '/checkout?toko=demo-store-1', ['/admin',403]]],
       ['demo-seller-1', ['/jual', '/jual/produk', '/jual/produk/baru',
         '/jual/produk/demo-product-1', '/jual/pesanan', '/jual/pesanan/'+orderId,
-        '/jual/laporan', '/jual/toko']],
+        '/jual/laporan', '/jual/toko', [orderPath,404]]],
       ['test-admin', ['/admin', '/admin/verifikasi', '/admin/toko',
         '/admin/produk', '/admin/kategori', '/admin/wilayah',
         '/admin/laporan', '/admin/audit']],
@@ -137,6 +137,8 @@ test('responsive storefront, keyboard navigation, cart and checkout', {timeout:4
           const response = await audit.goto(base+path);
           assert.equal(response?.status(),want,role+' '+path);
           await expect(audit.getByRole('main')).toBeVisible();
+          if (want !== 200) await expect(audit.getByRole('heading',{level:1})).toHaveCount(1);
+          if (role === 'demo-seller-1' && path === '/jual/produk/demo-product-1') await expect(audit.getByText('Stok dipesan',{exact:true})).toBeVisible();
           if (path === '/panduan') {
             const cta = audit.getByRole('link',{name:'Cari produk',exact:true});
             await expect(cta).toBeVisible();

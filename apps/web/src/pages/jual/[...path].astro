@@ -31,7 +31,7 @@ const next = new URL(Astro.url);
 if (products?.cursor) next.searchParams.set('cursor',products.cursor);
 const stats = summary?.data;
 ---
-<Workspace title={title ?? 'Kelola toko'} area="jual">
+<Workspace title={title ?? 'Kelola toko'} area="jual" showHeading={status === 200}>
   {status !== 200 ? <Status status={status} /> : <>
     {suspended && <p class="notice notice-error mb-4">Toko ditangguhkan. {store.data?.reason} <a class="quiet-link" href="/bantuan">Bantuan</a></p>}
     {section==='' && stats && <div class="stack">
