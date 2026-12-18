@@ -5,8 +5,8 @@ const { status = 404 } = Astro.props;
 <section class="container-page py-10 sm:py-16">
   <div class="panel max-w-xl">
     <TriangleAlert size={28} class="mb-3 text-primary" aria-hidden="true" />
-    <h1>{status === 503 ? 'Layanan sedang tidak tersedia' : 'Halaman tidak tersedia'}</h1>
-    <p class="muted mt-2">{status === 503 ? 'Muat ulang halaman dalam beberapa saat.' : 'Kamu bisa kembali berbelanja dari katalog.'}</p>
+    <h1>{status === 503 ? 'Layanan sedang tidak tersedia' : status === 403 ? 'Akses tidak diizinkan' : 'Halaman tidak tersedia'}</h1>
+    <p class="muted mt-2">{status === 503 ? 'Muat ulang halaman dalam beberapa saat.' : status === 403 ? 'Akunmu tidak memiliki izin membuka halaman ini.' : 'Kamu bisa kembali berbelanja dari katalog.'}</p>
     <a class="button mt-5" href={status === 503 ? Astro.url.pathname + Astro.url.search : '/produk'}>{status === 503 ? 'Coba lagi' : 'Lihat produk'}</a>
   </div>
 </section>

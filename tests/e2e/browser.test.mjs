@@ -137,6 +137,16 @@ test('responsive storefront, keyboard navigation, cart and checkout', {timeout:4
           const response = await audit.goto(base+path);
           assert.equal(response?.status(),want,role+' '+path);
           await expect(audit.getByRole('main')).toBeVisible();
+          if (path === '/panduan') {
+            const cta = audit.getByRole('link',{name:'Cari produk',exact:true});
+            await expect(cta).toBeVisible();
+            await expect(cta).toHaveCSS('color','rgb(255, 255, 255)');
+            await expect(cta).toHaveAttribute('href','/produk');
+          }
+          if (want === 403) {
+            await expect(audit.getByRole('heading',{name:'Akses tidak diizinkan'})).toBeVisible();
+            await expect(audit.getByRole('navigation',{name:'Pengelola',exact:true})).toHaveCount(0);
+          }
           for (const width of [360,768,1440]) {
             await audit.setViewportSize({width,height:900});
             const overflow = await audit.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);

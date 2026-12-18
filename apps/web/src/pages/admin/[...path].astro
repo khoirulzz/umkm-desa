@@ -1,6 +1,7 @@
 ---
 import type { User } from '@pasar-desa/api-client';
 import Workspace from '../../layouts/Workspace.astro';
+import Site from '../../layouts/Site.astro';
 import Status from '../../components/Status.astro';
 import AdminActions from '../../islands/AdminActions.svelte';
 import { load, loginUrl } from '../../lib/server';
@@ -34,7 +35,7 @@ const eventLabels: Record<string,string> = {catalog_view:'Katalog dibuka',produc
 const labels = {open:'Terbuka',reviewing:'Sedang ditinjau',resolved:'Selesai'};
 const targetLabels = {store:'Toko',product:'Produk',order:'Pesanan',general:'Umum'};
 ---
-<Workspace title={route?.[0] ?? 'Pengelola'} area="admin">
+{!user.data?.admin ? <Site title="Akses pengelola" privatePage><Status status={status} /></Site> : <Workspace title={route?.[0] ?? 'Pengelola'} area="admin">
   {status !== 200 ? <Status status={status} /> : summary?.data ? <div class="stack">
     <div class="panel"><h2>{summary.data.pending} pengajuan menunggu verifikasi</h2><a class="button mt-3" href="/admin/verifikasi">Tinjau pengajuan</a></div>
     <div class="stats-grid">{[['Toko aktif',summary.data.stores],['Produk aktif',summary.data.products],['Laporan terbuka',summary.data.reports],['Pesanan berjalan',summary.data.processing],['Omzet tunai',money(summary.data.sales_idr)]].map(([label,value]) => <p class="panel"><strong class="price block text-xl">{value}</strong><span class="muted">{label}</span></p>)}</div>
@@ -72,4 +73,4 @@ const targetLabels = {store:'Toko',product:'Produk',order:'Pesanan',general:'Umu
     </section>
     {list?.cursor && <a class="button button-secondary w-fit" href={next.pathname+next.search}>Berikutnya</a>}
   </div>}
-</Workspace>
+</Workspace>}

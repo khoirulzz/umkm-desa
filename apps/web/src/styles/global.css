@@ -89,7 +89,7 @@
   .stack { @apply grid min-w-0 gap-4; }
   .muted { @apply text-sm leading-relaxed text-muted; }
   .crumbs { @apply mb-5 flex flex-wrap items-center gap-2 text-sm text-muted; }
-  .crumbs a, .prose-page a { @apply text-primary underline; }
+  .crumbs a, .prose-page a:not(.button) { @apply text-primary underline; }
   .prose-page { @apply space-y-4 leading-relaxed; }
   .prose-page h2 { @apply pt-3; }
   .skip-link { @apply absolute left-4 top-2 z-50 -translate-y-28 rounded-md bg-white p-3 font-bold text-primary focus:translate-y-0; }
