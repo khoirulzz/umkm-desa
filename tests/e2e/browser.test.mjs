@@ -163,4 +163,73 @@ test('responsive storefront, keyboard navigation, cart and checkout', {timeout:4
     }
     console.log('Visual route/viewport checks:', checked);
   });
+
+  await test.test('completed pickup receipt and report moderation persist through the UI', async () => {
+    const {api} = instance;
+    const seller = 'demo-seller-1';
+    const sellerOrder = '/seller/orders/'+orderId;
+    const current = await api(sellerOrder,{user:seller});
+    assert.equal(current.status,200);
+    assert.equal(current.data.fulfillment,'pickup');
+    let version = current.data.version;
+    for (const action of ['accept','prepare','ready','complete']) {
+      const result = await api(sellerOrder+'/transition',{
+        user:seller,method:'POST',body:{action,version,confirmed:action==='complete'},
+      });
+      assert.equal(result.status,200,action+': '+JSON.stringify(result.problem));
+      version = result.data.version;
+      if (action==='complete') {
+        assert.equal(result.data.status,'completed');
+        assert.equal(result.data.payment_status,'paid');
+      }
+    }
+    await page.goto(base+orderPath);
+    await expect(page.getByRole('heading',{name:'Detail pesanan'})).toBeVisible();
+    await expect(page.getByText('Pesanan selesai',{exact:true}).first()).toBeVisible();
+    await expect(page.getByText('Tunai diterima',{exact:true})).toBeVisible();
+    await expect(page.getByRole('button',{name:'Batalkan pesanan'})).toHaveCount(0);
+    await page.screenshot({path:screenshotDirectory+'/buyer-pickup-completed-360.png',fullPage:true,animations:'disabled'});
+
+    const complaint = 'TES STAGING: simulasi laporan setelah mengambil pesanan.';
+    await page.getByRole('link',{name:'Bantuan pesanan'}).click();
+    await page.getByLabel('Ceritakan kendalanya').fill(complaint);
+    await page.getByRole('button',{name:'Kirim laporan'}).click();
+    const receipt = page.getByText(/Laporan diterima\. Nomor laporan/);
+    await expect(receipt).toBeVisible();
+    const receiptText = await receipt.innerText();
+    const id = receiptText.match(/Nomor laporan ([0-9a-f-]{36})\./)?.[1];
+    assert.ok(id,'report receipt must display the QA report identifier');
+
+    const admin = await browser.newPage({viewport:{width:360,height:900}});
+    try {
+      const fixture = users['test-admin'];
+      await admin.context().addCookies([
+        {name:'__Host-pasar_session',value:fixture.token,url:cookieOrigin,secure:true,httpOnly:true,sameSite:'Lax'},
+        {name:'__Host-pasar_csrf',value:fixture.csrf,url:cookieOrigin,secure:true,sameSite:'Lax'},
+      ]);
+      const response=await admin.goto(base+'/admin/laporan');
+      assert.equal(response.status(),200);
+      const report=admin.locator('article').filter({hasText:complaint});
+      await expect(report.getByText('Terbuka',{exact:true})).toBeVisible();
+      for (const [button,note,status] of [
+        ['Tinjau','TES STAGING: laporan sedang ditinjau.','Sedang ditinjau'],
+        ['Selesaikan laporan','TES STAGING: penanganan sudah selesai.','Selesai'],
+      ]) {
+        await report.getByRole('button',{name:button,exact:true}).click();
+        const dialog=admin.getByRole('dialog',{name:button});
+        await expect(dialog).toBeVisible();
+        await dialog.getByLabel('Catatan penanganan').fill(note);
+        await dialog.getByRole('button',{name:'Konfirmasi',exact:true}).click();
+        await expect(report.getByText(status,{exact:true})).toBeVisible();
+        await expect(report.getByText(note,{exact:true})).toBeVisible();
+      }
+      await admin.reload();
+      await expect(report.getByText('Selesai',{exact:true})).toBeVisible();
+      await expect(report.getByRole('button',{name:'Selesaikan laporan'})).toHaveCount(0);
+      const audit = await api('/admin/audit',{user:'test-admin'});
+      assert.equal(audit.status,200);
+      assert.deepEqual(audit.data.filter((row)=>row.entity_type==='report' && row.entity_id===id).map((row)=>row.action).sort(),['resolved','reviewing']);
+      await admin.screenshot({path:screenshotDirectory+'/admin-resolved-report-360.png',fullPage:true,animations:'disabled'});
+    } finally { await admin.close(); }
+  });
 });
