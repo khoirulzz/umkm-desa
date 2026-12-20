@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { MapPin, Store as Shop, ShoppingBag, ReceiptText } from '@lucide/svelte';
   import { untrack } from 'svelte';
   import { onMount } from 'svelte';
   import type { Area, CartLine, CartVariant, Order, Quote, QuoteRequest, Store, User } from '@pasar-desa/api-client';
@@ -147,18 +148,18 @@
   <div class="notice notice-error" role="alert">{error}{#if pendingKey}<button type="button" class="quiet-link" disabled={busy} onclick={check}>Cek status</button>{/if}</div>
   <a class="quiet-link mt-3" href="/keranjang">Tinjau keranjang</a>
 {:else if store}
-  <h2 class="mb-4">{store.name}</h2>
-  <form class="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_360px]" onsubmit={(event) => {event.preventDefault(); void submit();}}>
+  <h2 class="shop-line"><Shop size={20}/>{store.name}</h2>
+  <form class="checkout-layout grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_360px]" onsubmit={(event) => {event.preventDefault(); void submit();}}>
     <div class="stack">
       <section class="panel">
-        <h2>Produk</h2>
+        <h2><ShoppingBag/>Produk</h2>
         {#each lines as row (row.variant_id)}
           {@const product = detail.find((item) => item.id === row.variant_id)}
-          <div class="list-row"><p>{row.quantity} × {product?.name} <span class="muted">{product?.label}</span></p><strong>{money(quote?.items.find((item) => item.variant_id === row.variant_id)?.line_total_idr ?? (product?.price_idr ?? 0)*row.quantity)}</strong></div>
+          <div class="list-row">{#if product?.image}<img width="54" height="54" class="rounded-lg object-cover" src={product.image} alt=""/>{/if}<p class="min-w-24 flex-1">{row.quantity} × {product?.name} <span class="muted">{product?.label}</span></p><strong>{money(quote?.items.find((item) => item.variant_id === row.variant_id)?.line_total_idr ?? (product?.price_idr ?? 0)*row.quantity)}</strong></div>
         {/each}
       </section>
       <fieldset class="panel stack" disabled={busy || Boolean(sent)}>
-        <h2>Terima pesanan</h2>
+        <h2><MapPin/>Terima pesanan</h2>
         {#if store.pickup}<label class="toggle"><input type="radio" name="fulfillment" value="pickup" bind:group={fulfillment} onchange={select} /> Ambil sendiri di toko · Gratis</label>{/if}
         {#if store.delivery}<label class="toggle"><input type="radio" name="fulfillment" value="delivery" bind:group={fulfillment} onchange={select} /> Antar ke rumah</label>{/if}
         {#if fulfillment === 'delivery'}
@@ -173,7 +174,7 @@
       </fieldset>
     </div>
     <section class="panel stack lg:sticky lg:top-4" aria-label="Ringkasan checkout">
-      <h2>Ringkasan</h2>
+      <h2><ReceiptText/>Ringkasan</h2>
       <p class="muted">{fulfillment === 'pickup' ? 'Bayar tunai saat pengambilan' : 'Tunai saat barang diterima (COD)'}</p>
       {#if quote}<dl>
         <div class="list-row"><dt>Subtotal</dt><dd>{money(quote.subtotal_idr)}</dd></div>

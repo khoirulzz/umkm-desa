@@ -36,7 +36,7 @@ const targetLabels = {store:'Toko',product:'Produk',order:'Pesanan',general:'Umu
 ---
 <Workspace title={route?.[0] ?? 'Pengelola'} area="admin">
   {status !== 200 ? <Status status={status} /> : summary?.data ? <div class="stack">
-    <div class="panel"><h2>{summary.data.pending} pengajuan menunggu verifikasi</h2><a class="button mt-3" href="/admin/verifikasi">Tinjau pengajuan</a></div>
+    <div class="panel dashboard-lead"><h2>{summary.data.pending} pengajuan menunggu verifikasi</h2><a class="button mt-3" href="/admin/verifikasi">Tinjau pengajuan</a></div>
     <div class="stats-grid">{[['Toko aktif',summary.data.stores],['Produk aktif',summary.data.products],['Laporan terbuka',summary.data.reports],['Pesanan berjalan',summary.data.processing],['Omzet tunai',money(summary.data.sales_idr)]].map(([label,value]) => <p class="panel"><strong class="price block text-xl">{value}</strong><span class="muted">{label}</span></p>)}</div>
     {Boolean(analytics?.data?.length) && <section class="panel">
       <h2>Aktivitas 30 hari</h2>

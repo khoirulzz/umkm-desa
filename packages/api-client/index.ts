@@ -63,6 +63,7 @@ export interface Quote extends Omit<QuoteRequest, 'items'> {
   pickup_instructions: string | null; area_name: string | null; quote_fingerprint: string; expires_at: string;
 }
 export interface OrderSummary {
+  image?: string | null; product_name?: string | null;
   id: string; order_number: string; status: string; fulfillment: string; store_name_snapshot: string; total_idr: number;
   created_at: string; confirm_by: string; item_count: number; payment_status: string;
 }

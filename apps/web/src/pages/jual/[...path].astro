@@ -35,7 +35,7 @@ const stats = summary?.data;
   {status !== 200 ? <Status status={status} /> : <>
     {suspended && <p class="notice notice-error mb-4">Toko ditangguhkan. {store.data?.reason} <a class="quiet-link" href="/bantuan">Bantuan</a></p>}
     {section==='' && stats && <div class="stack">
-      <section class="panel"><h2>{store.data?.name}</h2><p class="mt-2">{stats.pending} pesanan baru menunggu konfirmasi.</p><a class="button mt-3" href="/jual/pesanan?status=pending">Lihat pesanan</a></section>
+      <section class="panel dashboard-lead"><h2>{store.data?.name}</h2><p class="mt-2">{stats.pending} pesanan baru menunggu konfirmasi.</p><a class="button mt-3" href="/jual/pesanan?status=pending">Lihat pesanan</a></section>
       <div class="stats-grid">{[['Dalam proses',stats.processing],['Produk aktif',stats.products],['Stok menipis',stats.low_stock]].map(([label,value]) => <p class="panel"><strong class="price block text-xl">{value}</strong><span class="muted">{label}</span></p>)}</div>
       {!suspended && <a class="button w-fit" href="/jual/produk/baru">Tambah produk</a>}
       {Boolean(orders?.data?.length) && <section class="panel"><h2>Pesanan perlu diproses</h2>{orders?.data?.map((row) => <div class="list-row"><p class="muted text-wrap">{row.order_number} · {money(row.total_idr)}</p><a class="quiet-link" href={'/jual/pesanan/'+row.id}>Lihat dan konfirmasi</a></div>)}</section>}

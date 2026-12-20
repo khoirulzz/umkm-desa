@@ -80,5 +80,15 @@ test('responsive storefront, keyboard navigation, cart and checkout', {timeout:4
   await page.goto(base+'/produk');
   await page.getByRole('button',{name:'Filter dan urutkan'}).click();
   await expect(page.locator('select[name="sort"]')).toBeVisible();
+  await page.goto(base+'/akun');
+  await page.locator('a[href="#profil"]').click();
+  await expect(page.locator('#profil input[autocomplete=name]')).toBeVisible();
+  await page.locator('a[href="/akun/pesanan?status=pending"]').click();
+  await expect(page.locator('.order-entry').first()).toContainText('Keripik Singkong');
+  const notices = page.waitForResponse(response => response.url().endsWith('/api/v1/notifications'));
+  await page.goto(base+'/akun/notifikasi');
+  assert.equal((await notices).status(),200);
+  await page.waitForLoadState('networkidle');
+  await expect(page.locator('.inbox-tabs')).toBeVisible();
   assert.deepEqual(scriptErrors,[]);
 });

@@ -1,5 +1,5 @@
 ---
-import type { Store } from '@pasar-desa/api-client';
+import type { Store, Product } from '@pasar-desa/api-client';
 import Site from '../../layouts/Site.astro';
 import StoreCard from '../../components/StoreCard.astro';
 import Status from '../../components/Status.astro';
@@ -9,7 +9,7 @@ const search = new URLSearchParams({limit:'20'});
 if (q) search.set('q',q);
 const current = Astro.url.searchParams.get('cursor');
 if (current) search.set('cursor',current);
-const stores = await load<Store[]>(Astro.request,'/catalog/stores?'+search);
+const [stores,samples] = await Promise.all([load<Store[]>(Astro.request,'/catalog/stores?'+search),load<Product[]>(Astro.request,'/catalog/products?sort=discovery&limit=40')]);
 if (stores.status !== 200) Astro.response.status = stores.status;
 const next = new URL(Astro.url);
 if (stores.cursor) next.searchParams.set('cursor',stores.cursor);
@@ -24,7 +24,7 @@ const first = q ? '/toko?q='+encodeURIComponent(q) : '/toko';
       <button class="button" type="submit">Cari</button>
       {q && <a href="/toko" class="quiet-link">Bersihkan</a>}
     </form>
-    {stores.data?.length ? <div class="grid gap-3 md:grid-cols-2 lg:grid-cols-3">{stores.data.map((store) => <StoreCard store={store} />)}</div>
+    {stores.data?.length ? <div class="store-directory">{stores.data.map((store) => <StoreCard store={store} products={samples.data?.filter(p=>p.store_slug===store.slug)} />)}</div>
       : <p class="panel">{q ? 'Toko dengan nama tersebut belum ditemukan.' : 'Belum ada toko yang terverifikasi.'}</p>}
     {(stores.cursor || current) && <div class="mt-4 flex flex-wrap gap-2">
       {current && <a class="button button-secondary" href={first}>Halaman awal</a>}

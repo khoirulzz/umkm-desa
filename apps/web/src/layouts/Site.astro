@@ -1,6 +1,7 @@
 ---
 import '../styles/global.css';
-import { Store, House, LayoutGrid, ReceiptText, UserRound, ChevronRight } from '@lucide/astro';
+import '../styles/sections.css';
+import { ArrowLeft, Store, House, LayoutGrid, ReceiptText, UserRound, ChevronRight } from '@lucide/astro';
 import Search from '../components/Search.astro';
 import HeaderActions from '../islands/HeaderActions.svelte';
 import { isProduction, siteOrigin, sidUrl } from '../lib/server';
@@ -21,6 +22,14 @@ interface Props {
 const { title, description = 'Temukan produk dan toko UMKM di Desa Lambanggelun.', search = '', showSearch = false, privatePage = false,
   compact = false, index = true, demo = false, image, schema, canonicalPath } = Astro.props;
 const path = Astro.url.pathname;
+const page = path.split('/')[1];
+const back = path === '/checkout' ? '/keranjang'
+  : path.startsWith('/akun/pesanan/') ? '/akun/pesanan'
+  : path.startsWith('/akun/') ? '/akun'
+  : ['admin','jual'].includes(page) ? path.split('/').slice(0,-1).join('/') || '/akun'
+  : path.startsWith('/toko/') ? '/toko'
+  : path.startsWith('/produk/') || page === 'kategori' || page === 'cari' ? '/produk' : '/';
+const barTitle = path === '/admin' ? 'Pengelola' : path.startsWith('/produk/') ? 'Detail produk' : path.startsWith('/toko/') ? 'Profil toko' : title;
 const canonical = new URL(canonicalPath ?? path, siteOrigin(Astro.url));
 const fullTitle = title ? title + ' | Pasar Desa Lambanggelun' : 'Pasar Desa Lambanggelun';
 const indexable = isProduction() && !privatePage && index;
@@ -52,10 +61,14 @@ const active = (href: string) => href === '/' ? path === '/'
   {image && <meta property="og:image" content={new URL(image, canonical).href} />}
   {schema && <script is:inline type="application/ld+json" set:html={JSON.stringify(schema).replaceAll('<','\\u003c')} />}
 </head>
-<body class:list={['min-h-screen',!compact && 'pb-16 lg:pb-0']}>
+<body data-page={page} data-account={path==='/akun' ? 'home':undefined} class:list={['min-h-screen',path !== '/' && 'inside',!compact && 'pb-16 lg:pb-0']}>
   <a href="#konten" class="skip-link">Lewati ke konten</a>
   <header class:list={["header",showSearch && "catalog-header"]}>
     <div class="container-page header-row">
+      {path !== '/' && <div class="page-bar">
+        <a href={back} aria-label="Kembali"><ArrowLeft size={22} aria-hidden="true" /></a>
+        <span class="truncate">{barTitle}</span>
+      </div>}
       <a class="brand" href="/" aria-label="Pasar Desa Lambanggelun, beranda">
         <img src="/favicon.svg" width="36" height="36" alt="" />
         <span><span class="brand-name">Pasar Desa.</span><span class="brand-place">Lambanggelun</span></span>
@@ -72,6 +85,7 @@ const active = (href: string) => href === '/' ? path === '/'
     </div>
     {showSearch && <div class="container-page pb-2 lg:hidden"><Search value={search} inputId="pencarian-mobile" /></div>}
   </header>
+  {demo && path !== '/' && <small class="preview-flag">Pratinjau · Data fiktif</small>}
   <main id="konten" tabindex="-1"><slot /></main>
   <footer class="mt-10 border-t border-border bg-[#f1f0eb] py-7 md:mt-14">
     <div class="container-page flex flex-wrap items-start justify-between gap-4">

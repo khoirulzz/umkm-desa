@@ -158,6 +158,8 @@ test('Cloudflare Workers, D1 and R2 marketplace flows', {timeout:420_000}, async
     assert.equal(illegal.problem.code,'INVALID_TRANSITION');
     const notice = (await api('/notifications',{user:seller})).data.find((row) => row.resource_id===order.id && row.kind==='order_new');
     assert.ok(notice);
+    assert.equal(typeof notice.product_name,'string');
+    assert.ok(!('image_key' in notice));
     const unread = (await api('/notifications/unread',{user:seller})).data.unread;
     const firstNoticePage = await api('/notifications?limit=1',{user:seller});
     assert.equal(firstNoticePage.status,200);

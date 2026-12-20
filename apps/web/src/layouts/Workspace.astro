@@ -1,4 +1,5 @@
 ---
+import {UserRound, ReceiptText, Bell, Store, House, Package, ChartColumn, ClipboardCheck, LayoutGrid, MapPin, MessageSquare, History, ShoppingBag} from '@lucide/astro';
 import Site from './Site.astro';
 import { isDemo } from '../lib/server';
 const { title, area = 'akun' } = Astro.props as {title:string;area?:'akun'|'jual'|'admin'};
@@ -7,16 +8,28 @@ const menus = {
   jual:[['/jual','Beranda'],['/jual/produk','Produk'],['/jual/pesanan','Pesanan'],['/jual/laporan','Laporan'],['/jual/toko','Toko']],
   admin:[['/admin','Ringkasan'],['/admin/verifikasi','Verifikasi'],['/admin/toko','Toko'],['/admin/produk','Produk'],['/admin/kategori','Kategori'],['/admin/wilayah','Wilayah'],['/admin/laporan','Pengaduan'],['/admin/audit','Audit']],
 };
+const icons = {
+  akun:[UserRound,ReceiptText,Bell,Store],
+  jual:[House,Package,ReceiptText,ChartColumn,Store],
+  admin:[ChartColumn,ClipboardCheck,Store,Package,LayoutGrid,MapPin,MessageSquare,History],
+};
 const current = menus[area].filter(([href]) => Astro.url.pathname === href || Astro.url.pathname.startsWith(href+'/')).at(-1)?.[0];
 ---
 <Site title={title} privatePage compact={area !== 'akun'} demo={isDemo()}>
-  <div class="container-page py-5 md:py-8">
+  <div class="container-page workspace py-5 md:py-8">
     <div class="dashboard-grid">
       <nav aria-label={area === 'admin' ? 'Pengelola' : area === 'jual' ? 'Penjual' : 'Akun'} class="dashboard-nav">
-        {menus[area].map(([href,label]) => <a href={href} aria-current={href === current ? 'page' : undefined}>{label}</a>)}
-        {area !== 'akun' && <a href="/">Kembali belanja</a>}
+        {menus[area].map(([href,label],i) => {const Icon = icons[area][i]; return <a href={href} aria-current={href === current ? 'page' : undefined}><Icon size={19} aria-hidden="true"/>{label}</a>})}
+        {area !== 'akun' && <a href="/"><ShoppingBag size={19} aria-hidden="true"/>Belanja</a>}
       </nav>
-      <section class="min-w-0"><h1 class="mb-5">{title}</h1><slot /></section>
+      <section class="min-w-0 workspace-main"><h1 class="mb-5">{title}</h1><slot /></section>
     </div>
   </div>
 </Site>
+<script>
+  const active = document.querySelector<HTMLElement>('.dashboard-nav [aria-current]');
+  if (active?.parentElement) {
+    const nav = active.parentElement;
+    nav.scrollLeft = active.getBoundingClientRect().left - nav.getBoundingClientRect().left - (nav.clientWidth - active.offsetWidth)/2;
+  }
+</script>

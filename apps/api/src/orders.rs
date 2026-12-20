@@ -296,8 +296,30 @@ fn order_dates(row: Value) -> Value {
     with_iso(row, &["created_at", "updated_at", "confirm_by", "paid_at"])
 }
 
+// Use the first purchased line for both the history and the inbox.
+pub(crate) const SUMMARY: &str = "
+    (SELECT oi.product_name_snapshot FROM order_items oi WHERE oi.order_id=o.id ORDER BY oi.id LIMIT 1) product_name,
+    (SELECT m.object_key FROM product_variants v
+       JOIN products pr ON pr.id=v.product_id AND pr.status='published' AND pr.store_id=o.store_id
+       JOIN stores st ON st.id=pr.store_id AND st.status='active'
+       JOIN product_images pi ON pi.product_id=pr.id
+       JOIN media_objects m ON m.id=pi.media_id AND m.state='published'
+       WHERE v.id=(SELECT oi.variant_id FROM order_items oi WHERE oi.order_id=o.id ORDER BY oi.id LIMIT 1)
+       ORDER BY pi.position LIMIT 1) image_key";
+
+pub(crate) fn thumbnail(env: &Env, mut row: Value) -> Value {
+    if let Some(fields) = row.as_object_mut() {
+        let image = fields
+            .remove("image_key")
+            .and_then(|key| crate::catalog::media_url(env, key.as_str()?));
+        fields.insert("image".into(), json!(image));
+    }
+    row
+}
+
 pub async fn history(
     req: &Request,
+    env: &Env,
     db: &D1Database,
     village: &str,
     user: &User,
@@ -330,7 +352,7 @@ pub async fn history(
     let sql = format!(
         "SELECT o.id,o.order_number,o.status,o.fulfillment,o.store_name_snapshot,o.total_idr,
         o.created_at,o.confirm_by,o.created_at sort_key,p.status payment_status,
-        (SELECT count(*) FROM order_items WHERE order_id=o.id) item_count
+        (SELECT count(*) FROM order_items WHERE order_id=o.id) item_count, {SUMMARY}
         FROM orders o JOIN stores s ON s.id=o.store_id JOIN payments p ON p.order_id=o.id
         WHERE o.village_id=?1 AND {} AND (o.created_at,o.id)<(?3,?4)
         AND (?5 IS NULL OR o.status IN (SELECT value FROM json_each(?5)))
@@ -346,7 +368,7 @@ pub async fn history(
         )
         .await?
         .into_iter()
-        .map(order_dates)
+        .map(|row| order_dates(thumbnail(env, row)))
         .collect(),
         limit,
     )

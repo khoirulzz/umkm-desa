@@ -30,7 +30,7 @@ const schema = item ? [
 ] : undefined;
 ---
 <Site title={item?.name ?? 'Produk tidak tersedia'} description={item?.description.slice(0,170)} image={item?.image} schema={schema} index={Boolean(item)} demo={isDemo()} compact>
-  {!item ? <Status status={result.status} /> : <div class="container-page py-5 md:py-8">
+  {!item ? <Status status={result.status} /> : <div class="container-page item-page py-5 md:py-8">
     <nav class="crumbs" aria-label="Jejak halaman"><a href="/">Beranda</a><span aria-hidden="true">/</span><a href={'/kategori/'+item.category_slug}>{item.category_name}</a><span aria-hidden="true">/</span><span aria-current="page">{item.name}</span></nav>
     <Buy item={item} canonical={canonical} client:load>
       <section class="panel">

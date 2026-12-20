@@ -48,7 +48,7 @@
 {/if}
 {#if editable}
   <form class="panel stack" onsubmit={(event) => {event.preventDefault(); void save();}}>
-    {#if !editing}<p class="muted" aria-live="polite">Langkah {step} dari 3 · {['Identitas usaha','Lokasi dan layanan','Tinjau pengajuan'][step-1]}</p>{/if}
+    {#if !editing}<progress class="setup-meter" max="3" value={step} aria-label="Tahap pengajuan"></progress><p class="muted" aria-live="polite">Langkah {step} dari 3 · {['Identitas usaha','Lokasi dan layanan','Tinjau pengajuan'][step-1]}</p>{/if}
     {#if editing || step === 1}
       <label class="field">Nama usaha<input required minlength="3" maxlength="100" bind:value={name} /></label>
       <label class="field">Deskripsi usaha<textarea required minlength="10" maxlength="1500" bind:value={description}></textarea></label>

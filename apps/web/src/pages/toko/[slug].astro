@@ -10,9 +10,9 @@ if (!store.data) Astro.response.status = store.status;
 const row = store.data;
 ---
 {row ? <Listing store={row}>
-  <section class="mb-5 rounded-2xl bg-primary-soft p-4 md:p-6">
+  <section class="shop-cover">
     <div class="flex items-start gap-3">
-      <span class="brand-symbol"><StoreIcon size={22} aria-hidden="true" /></span>
+      <img src="/favicon.svg" width="44" height="44" alt=""/>
       <div><h1>{row.name}</h1><p class="muted mt-1 flex items-center gap-1.5"><MapPin size={15} aria-hidden="true" />{row.public_location}</p></div>
     </div>
     <p class="chip mt-3"><BadgeCheck size={14} aria-hidden="true" /> UMKM terverifikasi</p>

@@ -1,4 +1,5 @@
 ---
+import { Clock3, PackageCheck, CircleCheck, Truck, Bell, ChevronRight, Store, Headphones, BookOpen, Settings, ShoppingBag, ShieldCheck, ShoppingBasket, PackageOpen, MapPin } from '@lucide/astro';
 import type { Area, Order, OrderSummary, SellerStore, User } from '@pasar-desa/api-client';
 import Workspace from '../../layouts/Workspace.astro';
 import Status from '../../components/Status.astro';
@@ -19,17 +20,70 @@ const store = section === 'pengajuan-toko' && user.data ? await load<SellerStore
 const areas = store ? await load<Area[]>(Astro.request,'/catalog/areas') : null;
 const order = section === 'pesanan' && id && user.data ? await load<Order>(Astro.request,'/orders/'+encodeURIComponent(id),true) : null;
 const orders = section === 'pesanan' && !id && user.data ? await load<OrderSummary[]>(Astro.request,'/orders'+Astro.url.search,true) : null;
+const inbox = section === '' && user.data ? await load<{unread:number}>(Astro.request,'/notifications/unread',true) : null;
+const shortcuts = [
+  {name:'Menunggu',status:'pending',icon:Clock3},
+  {name:'Disiapkan',status:'preparing',icon:PackageCheck},
+  {name:'Siap diambil',status:'ready_for_pickup',icon:PackageOpen},
+  {name:'Diantar',status:'out_for_delivery',icon:Truck},
+  {name:'Selesai',status:'completed',icon:CircleCheck},
+];
 const status = !available ? 404 : user.status !== 200 ? user.status : order?.status ?? orders?.status ?? store?.status ?? 200;
 if (status !== 200) Astro.response.status = status;
 ---
 <Workspace title={title ?? 'Akun'}>
   {status !== 200 || !user.data ? <Status status={status} /> :
     section === '' ? <>
-      <Profile profile={user.data} client:load />
-      <div class="form-actions mt-4"><a class="button button-secondary" href="/akun/pengajuan-toko">Daftar atau kelola toko</a>
-      {user.data.admin && <a class="button button-secondary" href="/admin">Buka pengelola</a>}</div>
+      <section class="identity">
+        <div class="who">
+          <strong class="monogram">{user.data.display_name.trim().slice(0,1).toUpperCase() || 'P'}</strong>
+          <div><h2>{user.data.display_name}</h2><span><MapPin size={14}/> Lambanggelun</span></div>
+          <a href="#profil" aria-label="Pengaturan profil"><Settings size={22}/></a>
+        </div>
+        <a class="shop-invite" href="/akun/pengajuan-toko"><Store size={19}/> Daftar atau kelola toko <ChevronRight size={17}/></a>
+      </section>
+      <section class="account-group">
+        <div class="group-top"><h2>Pesanan saya</h2><a href="/akun/pesanan">Semua pesanan <ChevronRight size={15}/></a></div>
+        <div class="shortcuts">
+          {shortcuts.map(({name,status,icon:Icon}) => <a href={'/akun/pesanan?status='+status}><Icon size={25} stroke-width={1.65}/>{name}</a>)}
+        </div>
+        <a class="menu-row" href="/akun/notifikasi"><Bell/>Notifikasi
+          {Boolean(inbox?.data?.unread) && <span class="bubble">{inbox?.data?.unread}</span>}<ChevronRight/></a>
+        <a class="menu-row" href="/keranjang"><ShoppingBasket/>Keranjang saya<ChevronRight/></a>
+      </section>
+      <section class="account-group">
+        <h2>Aktivitas &amp; bantuan</h2>
+        <a class="menu-row" href="/toko"><ShoppingBag/>Jelajahi toko<ChevronRight/></a>
+        <a class="menu-row" href="/panduan"><BookOpen/>Panduan belanja dan berjualan<ChevronRight/></a>
+        <a class="menu-row" href="/bantuan"><Headphones/>Bantuan dan pengaduan<ChevronRight/></a>
+        {user.data.admin && <a class="menu-row" href="/admin"><ShieldCheck/>Buka pengelola<ChevronRight/></a>}
+      </section>
+      <details class="account-group" id="profil">
+        <summary class="menu-row"><Settings/>Pengaturan profil &amp; keluar<ChevronRight/></summary>
+        <Profile profile={user.data} client:load />
+      </details>
     </> : section === 'notifikasi' ? <Notifications canReview={user.data.admin} client:load />
       : section === 'pengajuan-toko' ? <StoreForm store={store?.data ?? null} areas={areas?.data ?? []} editing={false} client:load />
       : order?.data ? <OrderDetail initial={order.data} client:load />
       : <OrderList orders={orders?.data ?? []} cursor={orders?.cursor} />}
 </Workspace>
+
+<script>
+  const profile = document.querySelector<HTMLDetailsElement>('#profil');
+  if (profile) {
+    window.addEventListener('profile-saved',event => {
+      const name = (event as CustomEvent<string>).detail;
+      const heading = document.querySelector('.who h2');
+      const initial = document.querySelector('.who .monogram');
+      if (heading && initial) {
+        heading.textContent = name;
+        initial.textContent = name.slice(0,1).toUpperCase() || 'P';
+      }
+    });
+    if (location.hash === '#profil') profile.open = true;
+    document.querySelector('a[href="#profil"]')?.addEventListener('click',() => {
+      profile.open = true;
+      profile.querySelector('summary')?.focus();
+    });
+  }
+</script>

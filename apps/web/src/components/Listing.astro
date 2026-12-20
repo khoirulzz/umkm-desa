@@ -1,4 +1,5 @@
 ---
+import CategoryGrid from './CategoryGrid.astro';
 import { ArrowRight, SlidersHorizontal } from '@lucide/astro';
 import type { Category, Product, Store } from '@pasar-desa/api-client';
 import Site from '../layouts/Site.astro';
@@ -43,9 +44,10 @@ const schema = category ? {'@context':'https://schema.org','@type':'BreadcrumbLi
   {status !== 200 ? <Status status={status === 404 ? 404 : 503} /> : <div class="container-page py-5 md:py-8">
     <nav aria-label="Jejak halaman" class="crumbs"><a href="/">Beranda</a><span aria-hidden="true">/</span>{(category || store) && <><a href={store ? '/toko' : '/produk'}>{store ? 'Toko' : 'Produk'}</a><span aria-hidden="true">/</span></>}<span aria-current="page">{title}</span></nav>
     <slot />
+    {!store && !searchMode && !categorySlug && categories.data?.length ? <nav aria-label="Kategori produk"><CategoryGrid categories={categories.data} /></nav> : null}
     {!store && <h1 class="mb-3">{title}</h1>}
     {q && <p class="muted mb-4">Hasil pencarian untuk “{q}”</p>}
-    <div class="grid gap-5 lg:grid-cols-[228px_minmax(0,1fr)]">
+    <div class="listing-body grid gap-5 lg:grid-cols-[228px_minmax(0,1fr)]">
       <aside class="self-start min-w-0">
         <button id="filter-toggle" class="button button-secondary mb-2 w-full lg:hidden" aria-controls="filters" aria-expanded="false">
           <SlidersHorizontal size={17} aria-hidden="true"/> Filter dan urutkan{filtered ? ' · Aktif' : ''}

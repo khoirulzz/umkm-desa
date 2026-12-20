@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { ShoppingBag, Package, ArrowRight } from '@lucide/svelte';
+  import { Store, ShoppingBag, Package, ArrowRight } from '@lucide/svelte';
   import type { CartLine, CartVariant } from '@pasar-desa/api-client';
   import { readCart, writeCart } from '../lib/cart';
   import { request, money, errorMessage } from '../lib/browser';
@@ -39,14 +39,14 @@
   <section class="panel max-w-xl"><ShoppingBag size={29} class="mb-3 text-primary" aria-hidden="true" /><h2>Keranjangmu masih kosong</h2><a class="button mt-4" href="/produk">Cari produk <ArrowRight size={16} aria-hidden="true" /></a></section>
 {:else}
   <p class="muted mb-4">Pesan dari satu toko setiap kali checkout. Stok dapat berubah sebelum pesanan dibuat.</p>
-  <div class="stack max-w-3xl">
+  <div class="stack cart-groups">
     {#each Object.entries(groups) as [storeId,rows] (storeId)}
       <section class="panel">
-        <h2>{rows[0].store_name}</h2>
+        <h2><Store size={19}/>{rows[0].store_name}</h2>
         {#each rows as row (row.id)}
           <div class="list-row">
             <div class="flex min-w-0 items-center gap-3">
-              <div class="grid size-12 shrink-0 place-items-center overflow-hidden rounded bg-surface-subtle">
+              <div class="grid size-20 shrink-0 place-items-center overflow-hidden rounded bg-surface-subtle">
                 {#if row.image}<img class="size-full object-cover" src={row.image} alt="" />{:else}<Package size={23} class="placeholder-icon" aria-hidden="true" />{/if}
               </div>
               <div class="min-w-0">
@@ -63,7 +63,7 @@
             </div>
           </div>
         {/each}
-        <div class="mt-3 flex flex-wrap items-center justify-between gap-3">
+        <div class="cart-total">
           <p class="font-semibold">Subtotal <span class="price ml-2">{money(rows.reduce((sum,row) => sum+row.price_idr*quantity(row.id),0))}</span></p>
           {#if rows.length <= 10 && rows.every((row) => row.stock >= quantity(row.id))}
             <a class="button" href={'/checkout?toko='+encodeURIComponent(storeId)}>Checkout toko ini</a>

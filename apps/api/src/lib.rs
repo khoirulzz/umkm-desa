@@ -193,7 +193,9 @@ async fn dispatch(
         (Method::Post, ["orders"]) => {
             orders::create(req, env, &db, &village, &user, request_id).await
         }
-        (Method::Get, ["orders"]) => orders::history(req, &db, &village, &user, Actor::Buyer).await,
+        (Method::Get, ["orders"]) => {
+            orders::history(req, env, &db, &village, &user, Actor::Buyer).await
+        }
         (Method::Get, ["orders", "recovery"]) => orders::recovery(req, &db, &village, &user).await,
         (Method::Get, ["orders", id]) => {
             orders::detail(&db, &village, &user, Actor::Buyer, id).await
@@ -201,7 +203,9 @@ async fn dispatch(
         (Method::Post, ["orders", id, "cancel"]) => {
             orders::transition(req, &db, &village, &user, Actor::Buyer, id, request_id).await
         }
-        (Method::Get, ["notifications"]) => account::notifications(req, &db, &village, &user).await,
+        (Method::Get, ["notifications"]) => {
+            account::notifications(req, env, &db, &village, &user).await
+        }
         (Method::Get, ["notifications", "unread"]) => account::unread(&db, &village, &user).await,
         (Method::Post, ["notifications", id, "read"]) => {
             account::read(&db, &village, &user, id).await
@@ -236,7 +240,7 @@ async fn dispatch(
                 }
                 (Method::Delete, ["seller", "media", id]) => media::delete(&db, &store, id).await,
                 (Method::Get, ["seller", "orders"]) => {
-                    orders::history(req, &db, &village, &user, Actor::Seller).await
+                    orders::history(req, env, &db, &village, &user, Actor::Seller).await
                 }
                 (Method::Get, ["seller", "orders", id]) => {
                     orders::detail(&db, &village, &user, Actor::Seller, id).await
