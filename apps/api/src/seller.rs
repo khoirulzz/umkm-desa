@@ -126,7 +126,11 @@ pub async fn save_store(
     let current = own_store(db, village, user).await?;
     let origin = data
         .get("origin_area_id")
-        .or_else(|| current.as_ref().and_then(|store| store.get("origin_area_id")))
+        .or_else(|| {
+            current
+                .as_ref()
+                .and_then(|store| store.get("origin_area_id"))
+        })
         .unwrap_or(&Value::Null);
     if !origin.is_null() {
         let origin_id = require_id(origin.as_str().ok_or(INVALID)?)?;
