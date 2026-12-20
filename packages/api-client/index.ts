@@ -9,7 +9,7 @@ export interface ApiProblem {
   request_id: string;
 }
 export interface Category { id: string; slug: string; name: string }
-export interface Area { id: string; name: string; fee_idr?: number; latitude?: number | null; longitude?: number | null; bps_code?: string | null; kemendagri_code?: string | null; parent_name?: string | null; reference_road_m?: number | null; reference_travel_min?: number | null; road_m?: number | null; travel_min?: number | null }
+export interface Area { id: string; name: string; fee_idr?: number; latitude?: number | null; longitude?: number | null; bps_code?: string | null; kemendagri_code?: string | null; parent_name?: string | null; parent_bps_code?: string | null; via_center?: number; reference_road_m?: number | null; reference_travel_min?: number | null; road_m?: number | null; travel_min?: number | null }
 export interface Variant { id: string; label: string; price_idr: number; stock: number; active?: number; version?: number }
 export interface Store {
   id: string;
@@ -76,7 +76,8 @@ export interface Order extends OrderSummary {
   events: { to_status: string; reason: string | null; created_at: string }[];
 }
 export interface SellerStore extends Omit<Store, 'delivery'> {
-  version: number; status: string; reason: string | null; areas: { area_id: string; name: string; fee_idr: number; road_m?: number | null; travel_min?: number | null; per_km_idr?: number; per_min_idr?: number }[];
+  origin_area_id?: string | null;
+  version: number; status: string; reason: string | null; areas: { via_center?: number; area_id: string; name: string; fee_idr: number; road_m?: number | null; travel_min?: number | null; per_km_idr?: number; per_min_idr?: number }[];
 }
 export interface SellerProduct {
   id: string; slug: string; name: string; description: string; status: string; reason: string | null; version: number;

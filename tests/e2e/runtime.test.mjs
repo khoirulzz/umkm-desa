@@ -123,13 +123,29 @@ test('Cloudflare Workers, D1 and R2 marketplace flows', {timeout:420_000}, async
 
   await test.test('onboarding, moderation, media sanitation and inventory', async () => {
     const applicant = 'test-applicant';
-    const applied = await submit('/stores/applications',applicant,{name:'Warung Uji',description:'Deskripsi usaha pengujian.',
-      public_location:'Lambanggelun',pickup:true,pickup_instructions:'Ambil setelah toko menerima pesanan',areas:[]});
+    const route = {
+      area_id:'dusun-lambanggelun-sasak', fee_idr:2000, per_km_idr:1000, per_min_idr:100,
+      via_center:true, road_m:5400, travel_min:13,
+    };
+    const application = {
+      name:'Warung Uji', description:'Deskripsi usaha pengujian.', public_location:'Lambanggelun',
+      pickup:true, pickup_instructions:'Ambil setelah toko menerima pesanan',
+      origin_area_id:'dusun-lambanggelun-bojongireng', areas:[route],
+    };
+    const wrongOrigin = await submit('/stores/applications',applicant,{...application,origin_area_id:'bps-3326020014'});
+    assert.equal(wrongOrigin.status,422);
+    const mismatch = await submit('/stores/applications',applicant,{...application,areas:[{...route,road_m:100}]});
+    assert.equal(mismatch.status,409);
+    const applied = await submit('/stores/applications',applicant,application);
+    assert.equal(applied.data.origin_area_id,application.origin_area_id);
+    assert.equal(applied.data.areas[0].via_center,1);
     assert.equal(applied.data.status,'pending',JSON.stringify(applied));
     assert.equal((await api('/catalog/stores/'+applied.data.slug)).status,404);
     const approved = await submit('/admin/stores/'+applied.data.id+'/decision',admin,{action:'approve',version:applied.data.version});
     assert.equal(approved.data.status,'active');
     assert.equal((await api('/catalog/stores/'+applied.data.slug)).status,200);
+    const service = await api('/catalog/fulfillment/'+applied.data.id);
+    assert.equal(service.data.areas[0].fee_idr,9000);
     const image = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGNQiXYGAAFpAMMbNxCuAAAAAElFTkSuQmCC','base64');
     assert.equal((await submit('/seller/media',applicant,Buffer.from('<svg></svg>'))).status,422);
     const media = await submit('/seller/media',applicant,image);

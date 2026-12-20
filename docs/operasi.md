@@ -36,3 +36,9 @@ Migrasi `0005_local_delivery.sql` mengisi 15 desa menurut BPS Kabupaten Pekalong
 - Ukur atau periksa rute motor secara lokal sebelum membuka area. Titik pengantaran opsional dipakai di detail pesanan untuk navigasi. Titik pribadi pembeli tidak dipakai untuk menghitung ongkir atau dimasukkan ke iframe peta desa.
 
 Migrasi `0006_paninggaran_routes.sql` melengkapi 15 desa dengan kode Kemendagri dan mengimpor 73 nama dusun/dukuh dari dokumen pemetaan Paninggaran (Desember 2026). Angka kilometer dan menit mengacu pada rute berkendara yang dicatat dari pusat Lambanggelun. Penjual dapat menyalin rute referensi ke formulir tarif dan mengoreksinya. Entri tanpa jarak atau durasi yang dapat dipakai tetap dapat dikonfigurasi secara manual. Daftar merupakan cakupan dokumen, termasuk titik yang membutuhkan konfirmasi lokal. Migrasi tidak menambah jangkauan toko atau mengubah ongkir tersimpan.
+
+### Dusun asal toko
+
+Penjual dapat memilih dusun di Lambanggelun sebagai titik asal. Untuk zona yang memang dilalui lewat pusat desa, aktifkan **Gunakan estimasi lewat pusat Lambanggelun**. Sistem menjumlahkan jarak dan waktu dua ruas, dengan asumsi ruas dari dusun ke pusat sama dengan arah sebaliknya. Panumbangan (78 m, kurang dari semenit) memakai satu menit, dengan minimum jarak total 100 m. Simpan profil untuk menerapkan perubahan ke pesanan baru.
+
+Untuk tujuan sedusun, rute yang lebih pendek, atau ruas tanpa data, gunakan tarif tetap atau masukkan jarak dan waktu langsung. Saat pindah lokasi, periksa ulang semua tarif manual. Pin pembeli dipakai untuk navigasi.

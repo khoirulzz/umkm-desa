@@ -178,6 +178,9 @@
           <label class="field">Area layanan<select bind:value={area} required onchange={select}>
             <option value="">Pilih area</option>{#each store.areas as row (row.id)}<option value={row.id}>{row.name} · {money(row.fee_idr ?? 0)}</option>{/each}
           </select></label>
+          {#if selectedArea?.via_center && selectedArea.road_m}
+            <p class="muted">Estimasi rute lewat pusat Lambanggelun · {(selectedArea.road_m / 1000).toLocaleString('id-ID')} km · {selectedArea.travel_min} menit perjalanan</p>
+          {/if}
           <p class="muted">Jika alamat di luar area ini, pilih ambil sendiri bila tersedia.</p>
         {:else if store.pickup_instructions}<p class="muted">{store.pickup_instructions}</p>{/if}
         <label class="field">Nama penerima<input autocomplete="name" minlength="2" maxlength="100" required bind:value={name} /></label>
