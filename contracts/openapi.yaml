@@ -554,6 +554,29 @@ paths:
       responses:
         "200": {"description": "Berhasil", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Data"}}}}
         default: {"$ref":"#/components/responses/Problem"}
+  /admin/direct-routes:
+    post:
+      summary: Simpan atau hapus referensi rute satu arah
+      x-actor: admin
+      security: [{session: []}]
+      parameters: [{name: X-CSRF-Token, in: header, schema: {type: string}, required: true}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [origin_id, destination_id, remove]
+              properties:
+                origin_id: {type: string}
+                destination_id: {type: string}
+                remove: {type: boolean}
+                revision: {type: string}
+                road_m: {type: integer, minimum: 100, maximum: 100000}
+                travel_min: {type: integer, minimum: 1, maximum: 360}
+      responses:
+        "200": {description: Rute diperbarui}
+        default: {"$ref":"#/components/responses/Problem"}
   /admin/areas:
     get:
       summary: Kelola area

@@ -90,5 +90,22 @@ test('responsive storefront, keyboard navigation, cart and checkout', {timeout:4
   assert.equal((await notices).status(),200);
   await page.waitForLoadState('networkidle');
   await expect(page.locator('.inbox-tabs')).toBeVisible();
+  const seller = users['demo-seller-1'];
+  await page.context().addCookies([
+    {name:'__Host-pasar_session',value:seller.token,url:cookieOrigin,secure:true,httpOnly:true,sameSite:'Lax'},
+    {name:'__Host-pasar_csrf',value:seller.csrf,url:cookieOrigin,secure:true,sameSite:'Lax'},
+  ]);
+  const direct = await instance.api('/admin/direct-routes',{method:'POST',user:'test-admin',body:{
+    origin_id:'dusun-lambanggelun-bojongireng',destination_id:'dusun-lambanggelun-sasak',road_m:2300,travel_min:6,remove:false,
+  }});
+  assert.equal(direct.status,200);
+  await page.goto(base+'/jual/toko');
+  await page.waitForLoadState('networkidle');
+  await page.getByLabel(/Dusun asal toko/).selectOption('dusun-lambanggelun-bojongireng');
+  await page.getByLabel(/Tambah desa atau dusun/).selectOption('dusun-lambanggelun-sasak');
+  const zone = page.locator('section.stack.border-t').filter({hasText:'Lambanggelun · Sasak'});
+  await zone.getByLabel('Hitung dari rute').check();
+  await expect(zone.getByLabel('Jarak jalan (km)')).toHaveValue('2.3');
+  await expect(zone.getByLabel('Waktu tempuh (menit)')).toHaveValue('6');
   assert.deepEqual(scriptErrors,[]);
 });

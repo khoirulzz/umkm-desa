@@ -203,17 +203,24 @@ pub async fn categories(db: &D1Database, village: &str) -> ApiResult<Response> {
 }
 
 pub async fn areas(db: &D1Database, village: &str) -> ApiResult<Response> {
-    json_ok(json!(
-        rows(
-            db,
-            "SELECT a.id,a.name,a.bps_code,a.kemendagri_code,a.reference_road_m,a.reference_travel_min,
-                    a.latitude,a.longitude,parent.name parent_name,parent.bps_code parent_bps_code
-             FROM areas a LEFT JOIN areas parent ON parent.id=a.parent_area_id
-             WHERE a.village_id=? AND a.active=1 ORDER BY a.name",
-            json!([village])
-        )
-        .await?
-    ))
+    let mut areas = rows(
+        db,
+        "SELECT a.id,a.name,a.bps_code,a.kemendagri_code,a.reference_road_m,a.reference_travel_min,
+                a.latitude,a.longitude,parent.name parent_name,parent.bps_code parent_bps_code,
+                (SELECT json_group_array(json_object('destination_id',r.destination_id,
+                    'road_m',r.road_m,'travel_min',r.travel_min,'revision',r.revision,'updated_at',r.updated_at))
+                 FROM direct_routes r JOIN areas dst ON dst.id=r.destination_id AND dst.active=1
+                 WHERE r.village_id=a.village_id AND r.origin_id=a.id) AS direct_routes
+         FROM areas a LEFT JOIN areas parent ON parent.id=a.parent_area_id
+         WHERE a.village_id=? AND a.active=1 ORDER BY a.name",
+        json!([village]),
+    )
+    .await?;
+    for area in &mut areas {
+        let routes = area["direct_routes"].as_str().ok_or(SERVICE)?;
+        area["direct_routes"] = serde_json::from_str(routes).map_err(|_| SERVICE)?;
+    }
+    json_ok(json!(areas))
 }
 
 pub async fn sitemap(req: &Request, db: &D1Database, village: &str) -> ApiResult<Response> {

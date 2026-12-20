@@ -121,6 +121,23 @@ test('Cloudflare Workers, D1 and R2 marketplace flows', {timeout:420_000}, async
     assert.ok((await api('/seller/summary',{user:seller})).data.sales_idr>=18000);
   });
 
+  await test.test('directional routes, admin access and stale updates', async () => {
+    const path = '/admin/direct-routes';
+    const route = {origin_id:'dusun-lambanggelun-bojongireng',destination_id:'dusun-lambanggelun-sasak',
+      road_m:2300,travel_min:6,remove:false};
+    assert.equal((await submit(path,seller,route)).status,403);
+    assert.equal((await submit(path,admin,{...route,destination_id:route.origin_id})).status,422);
+    const created = await submit(path,admin,route);
+    assert.equal(created.status,200,JSON.stringify(created));
+    const areas = (await api('/catalog/areas')).data;
+    assert.equal(areas.find(a => a.id===route.origin_id).direct_routes[0].road_m,2300);
+    assert.deepEqual(areas.find(a => a.id===route.destination_id).direct_routes,[]);
+    const updated = await submit(path,admin,{...route,revision:created.data.revision,road_m:2500});
+    assert.equal(updated.status,200);
+    assert.equal((await submit(path,admin,{...route,revision:created.data.revision,remove:true})).status,409);
+    assert.equal((await submit(path,admin,{...route,revision:updated.data.revision,remove:true})).status,200);
+  });
+
   await test.test('onboarding, moderation, media sanitation and inventory', async () => {
     const applicant = 'test-applicant';
     const route = {

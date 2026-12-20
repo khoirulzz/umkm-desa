@@ -9,7 +9,14 @@ export interface ApiProblem {
   request_id: string;
 }
 export interface Category { id: string; slug: string; name: string }
-export interface Area { id: string; name: string; fee_idr?: number; latitude?: number | null; longitude?: number | null; bps_code?: string | null; kemendagri_code?: string | null; parent_name?: string | null; parent_bps_code?: string | null; via_center?: number; reference_road_m?: number | null; reference_travel_min?: number | null; road_m?: number | null; travel_min?: number | null }
+export interface DirectRoute {
+  destination_id: string;
+  road_m: number;
+  travel_min: number;
+  revision: string;
+  updated_at: number;
+}
+export interface Area { direct_routes?: DirectRoute[]; id: string; name: string; fee_idr?: number; latitude?: number | null; longitude?: number | null; bps_code?: string | null; kemendagri_code?: string | null; parent_name?: string | null; parent_bps_code?: string | null; via_center?: number; reference_road_m?: number | null; reference_travel_min?: number | null; road_m?: number | null; travel_min?: number | null }
 export interface Variant { id: string; label: string; price_idr: number; stock: number; active?: number; version?: number }
 export interface Store {
   id: string;

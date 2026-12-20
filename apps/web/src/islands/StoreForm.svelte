@@ -10,7 +10,6 @@
   let contact = $state(untrack(() => store?.public_contact ?? ''));
   let pickup = $state(untrack(() => store?.pickup === 1));
   let instructions = $state(untrack(() => store?.pickup_instructions ?? ''));
-  let village = $state('');
   let originId = $state(untrack(() => store?.origin_area_id ?? ''));
   const origins = $derived(areas.filter(area => area.parent_bps_code === '3326020013'));
   const origin = $derived(origins.find(area => area.id === originId));
@@ -27,6 +26,16 @@
   const available = $derived(fees.filter(row => !row.selected));
   const parentVillages = $derived([...new Set(available.flatMap(row => row.parent ? [row.parent] : []))].sort());
   type Zone = typeof fees[number];
+  function directRoute(row: Zone) {
+    return origin?.direct_routes?.find(item => item.destination_id === row.id);
+  }
+  function useDirectRoute(row: Zone) {
+    const direct = directRoute(row);
+    if (!direct) return;
+    row.viaCenter = false;
+    row.km = direct.road_m / 1000;
+    row.minutes = direct.travel_min;
+  }
   function referenceRoute(row: Zone) {
     if (!origin || origin.id === row.id || origin.reference_road_m == null || row.referenceMeters == null) return null;
     const from = origin.reference_road_m;
@@ -42,7 +51,11 @@
   function changeOrigin(id: string) {
     originId = id;
     for (const row of fees) {
-      if (row.viaCenter && !referenceRoute(row)) {
+      if (row.dynamic && !row.viaCenter) {
+        row.km = 0;
+        row.minutes = 0;
+        useDirectRoute(row);
+      } else if (row.viaCenter && !referenceRoute(row)) {
         row.viaCenter = false;
         row.km = 0;
         row.minutes = 0;
@@ -115,10 +128,13 @@
       {#if fees.length}
         <fieldset class="stack"><legend class="font-bold">Area pengantaran</legend>
           <label class="field">Tambah desa atau dusun
-            <select bind:value={village} onchange={() => {
-              const zone = fees.find(row => row.id === village);
-              if (zone) zone.selected = true;
-              village = '';
+            <select value="" onchange={event => {
+              const zone = fees.find(row => row.id === event.currentTarget.value);
+              if (zone) {
+                zone.selected = true;
+                if (!zone.km && !zone.viaCenter) useDirectRoute(zone);
+              }
+              event.currentTarget.value = '';
             }}>
               <option value="">Pilih area di Kecamatan Paninggaran</option>
               <optgroup label="Desa dan zona lainnya">
@@ -143,10 +159,21 @@
               <label class="field">{row.dynamic ? 'Biaya dasar (Rp)' : 'Tarif tetap (Rp)'}<input required type="number" min="0" max="1000000000" step="1" bind:value={row.fee} /></label>
               {#if row.dynamic}
                 {@const estimate = referenceRoute(row)}
+                {@const direct = directRoute(row)}
+                {#if direct}
+                  <div class="notice stack">
+                    <strong>Rute langsung · {(direct.road_m / 1000).toLocaleString('id-ID')} km · {direct.travel_min} menit</strong>
+                    {#if !row.viaCenter && Math.round(row.km * 1000) === direct.road_m && row.minutes === direct.travel_min}
+                      <span>Jarak dan waktu sesuai data pengelola.</span>
+                    {:else}
+                      <button class="button button-secondary" type="button" onclick={() => useDirectRoute(row)}>Pakai rute langsung</button>
+                    {/if}
+                  </div>
+                {/if}
                 {#if estimate}
                   <label class="toggle"><input type="checkbox" bind:checked={row.viaCenter}/> Gunakan estimasi lewat pusat Lambanggelun</label>
                   <p class="muted" aria-live="polite">{estimate.km.toLocaleString('id-ID')} km · {estimate.minutes} menit. Jika ada jalan pintas, isi jarak langsung.</p>
-                {:else if originId && originId !== row.id}
+                {:else if !direct && originId && originId !== row.id}
                   <p class="muted">Data rute belum lengkap. Isi jarak dan waktu dari toko.</p>
                 {:else if !originId && row.referenceMeters != null}
                   <p class="muted">Dari pusat Lambanggelun · {(row.referenceMeters / 1000).toLocaleString('id-ID')} km</p>

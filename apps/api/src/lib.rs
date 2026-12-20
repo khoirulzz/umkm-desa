@@ -272,6 +272,9 @@ async fn dispatch(
                 (Method::Post, ["admin", "products", id, "moderate"]) => {
                     admin::decision(req, &db, &village, &user, ("product", id), request_id).await
                 }
+                (Method::Post, ["admin", "direct-routes"]) => {
+                    admin::direct_route(req, &db, &village, &user, request_id).await
+                }
                 (Method::Post, ["admin", collection @ ("categories" | "areas")]) => {
                     admin::reference(req, &db, &village, &user, collection, None, request_id).await
                 }

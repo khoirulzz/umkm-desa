@@ -42,3 +42,9 @@ Migrasi `0006_paninggaran_routes.sql` melengkapi 15 desa dengan kode Kemendagri 
 Penjual dapat memilih dusun di Lambanggelun sebagai titik asal. Untuk zona yang memang dilalui lewat pusat desa, aktifkan **Gunakan estimasi lewat pusat Lambanggelun**. Sistem menjumlahkan jarak dan waktu dua ruas, dengan asumsi ruas dari dusun ke pusat sama dengan arah sebaliknya. Panumbangan (78 m, kurang dari semenit) memakai satu menit, dengan minimum jarak total 100 m. Simpan profil untuk menerapkan perubahan ke pesanan baru.
 
 Untuk tujuan sedusun, rute yang lebih pendek, atau ruas tanpa data, gunakan tarif tetap atau masukkan jarak dan waktu langsung. Saat pindah lokasi, periksa ulang semua tarif manual. Pin pembeli dipakai untuk navigasi.
+
+### Rute langsung
+
+Di **Admin → Wilayah → Rute langsung**, pilih dusun asal dan tujuan. Periksa titik peta dan masukkan jarak jalan serta waktu perjalanan satu arah yang telah dikonfirmasi. Untuk arah sebaliknya, buat entri tersendiri jika asalnya termasuk Lambanggelun. Bila dua pengelola mengedit rute yang sama, muat ulang sebelum menyimpan perubahan terbaru.
+
+Saat penjual menambah zona baru, formulir memakai referensi langsung yang tersedia untuk mengisi kolom jarak dan waktu. Penjual tetap menentukan tarif dan menyimpan profil. Untuk zona lama, gunakan **Pakai rute langsung** untuk menerapkan pembaruan. Menghapus referensi tidak membatalkan pengantaran atau mengubah tarif yang sudah disimpan.
