@@ -10,6 +10,8 @@
   let region: HTMLElement;
   let x = 0, y = 0;
   let swiped = false;
+  let lastSwipe = -Infinity;
+  let touchStart = 0;
   function go(to:number) { index = (to + slides.length) % slides.length; }
   onMount(() => {
     const motion = matchMedia('(prefers-reduced-motion: reduce)');
@@ -27,13 +29,20 @@
     return () => clearTimeout(timer);
   });
   function touch(e:TouchEvent) {
-    x=e.touches[0].clientX; y=e.touches[0].clientY; swiped=false;
+    touchStart=e.timeStamp; x=e.touches[0].clientX; y=e.touches[0].clientY; swiped=false;
   }
   function release(e:TouchEvent) {
+    if (e.touches.length || e.changedTouches.length !== 1) return;
     const dx=e.changedTouches[0].clientX-x;
     if (Math.abs(dx)>35 && Math.abs(dx)>Math.abs(e.changedTouches[0].clientY-y)) {
       swiped=true;
+      lastSwipe=e.timeStamp;
       go(index+(dx<0 ? 1 : -1));
+    } else if (e.timeStamp-lastSwipe < 1100 && e.timeStamp-touchStart < 400 &&
+      Math.hypot(dx,e.changedTouches[0].clientY-y)<10 && e.cancelable) {
+      // Some mobile browsers suppress the next synthetic click after a swipe.
+      e.preventDefault();
+      (e.currentTarget as HTMLAnchorElement).click();
     }
   }
 </script>
