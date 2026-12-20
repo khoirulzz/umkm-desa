@@ -6,7 +6,13 @@
   import { money } from '../lib/browser';
   let { item, canonical, children }: { item:ProductDetail;canonical:string;children?:Snippet } = $props();
   let ready = $state(false);
-  onMount(() => { ready = true; });
+  onMount(() => {
+    ready = true;
+    try {
+      const recent: string[] = JSON.parse(sessionStorage.getItem('pasar.recent') ?? '[]');
+      sessionStorage.setItem('pasar.recent',JSON.stringify([...new Set([item.slug,...recent])].slice(0,4)));
+    } catch { /* Shopping still works without session storage. */ }
+  });
   let selected = $state('');
   const variant = $derived(item.variants.find((option) => option.id === selected) ?? item.variants.find((option) => option.stock > 0) ?? item.variants[0]);
   let quantity = $state(1);

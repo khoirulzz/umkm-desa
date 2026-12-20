@@ -70,7 +70,9 @@ pub async fn products(
 ) -> ApiResult<Response> {
     let sort = query(req, "sort")?;
     let (sort_expr, order, cmp, default) = match sort.as_deref() {
-        None | Some("latest") => ("p.created_at", "DESC", "<", 9_000_000_000_000_000_i64),
+        None | Some("latest" | "discovery") => {
+            ("p.created_at", "DESC", "<", 9_000_000_000_000_000_i64)
+        }
         Some("price_asc") => ("min(v.price_idr)", "ASC", ">", 0),
         Some("price_desc") => ("min(v.price_idr)", "DESC", "<", 9_000_000_000_000_000_i64),
         _ => return Err(INVALID),
@@ -78,11 +80,20 @@ pub async fn products(
     let (key, cursor, limit) = cursor(req, default)?;
     let category = query(req, "category")?;
     let store = store_slug.map(str::to_owned).or(query(req, "store")?);
-    let sql = format!("{} AND (?2 IS NULL OR (c.slug=?2 AND c.active=1)) AND (?3 IS NULL OR s.slug=?3)
+    let sql = if sort.as_deref() == Some("discovery") {
+        let ranked = include_str!("discovery.sql");
+        format!(
+            "{ranked} {PRODUCT} AND p.id IN (SELECT id FROM batch) GROUP BY p.id
+             ORDER BY (SELECT sold_out FROM batch WHERE id=p.id),
+                      (SELECT turn FROM batch WHERE id=p.id), p.created_at DESC, p.id DESC"
+        )
+    } else {
+        format!("{} AND (?2 IS NULL OR (c.slug=?2 AND c.active=1)) AND (?3 IS NULL OR s.slug=?3)
        AND (?4 IS NULL OR p.name LIKE ?4 ESCAPE '\\' OR s.name LIKE ?4 ESCAPE '\\' OR c.name LIKE ?4 ESCAPE '\\')
        GROUP BY p.id HAVING ({sort_expr},p.id) {cmp} (?5,?6)
        ORDER BY {sort_expr} {order},p.id {order} LIMIT ?7",
-        PRODUCT.replace("p.created_at sort_key",&format!("{sort_expr} sort_key")));
+        PRODUCT.replace("p.created_at sort_key",&format!("{sort_expr} sort_key")))
+    };
     let result = rows(
         db,
         &sql,

@@ -6,5 +6,5 @@ const icons = { makanan:CookingPot,minuman:CupSoda,sembako:Wheat,pertanian:Sprou
 ---
 <ul class="category-grid">
   {categories.map((category) => { const Icon = icons[category.slug as keyof typeof icons] ?? LayoutGrid;
-    return <li><a class="category-link" href={'/kategori/' + category.slug}><Icon size={23} stroke-width={1.75} aria-hidden="true"/>{category.name}</a></li>; })}
+    return <li><a class="category-link" href={'/kategori/' + category.slug}><span><Icon size={22} stroke-width={1.85} aria-hidden="true"/></span>{category.name}</a></li>; })}
 </ul>

@@ -17,3 +17,11 @@ Untuk masalah aplikasi, rollback versi Worker yang kompatibel dengan skema. Untu
 ## Pilot dan rilis
 
 Selesaikan keputusan legal, domain, pemilik operasional, metode verifikasi, retensi, ongkir dan kontak bantuan sebelum mengumpulkan data nyata. Setelah uji pengguna, periksa WCAG, waktu muat ponsel, SEO, backup/restore, dan rollback. Sambungkan tautan SID setelah pemilik proyek menyetujui rilis.
+
+## Etalase beranda
+
+Rilis Worker API terlebih dahulu agar `GET /api/v1/catalog/products?sort=discovery&limit=20` tersedia sebelum Worker web diperbarui. Tidak ada perubahan skema D1. Saat mengembalikan versi sebelumnya, pulihkan web lebih dulu. Pengurutan katalog biasa tetap berdasarkan waktu unggah.
+
+Beranda menampilkan satu produk per toko per putaran, terbaru lebih dahulu di setiap putaran. Produk yang stoknya habis muncul setelah semua produk yang tersedia. Perubahan stok atau publikasi di tengah sesi dapat mengubah posisi produk. Muat ulang beranda untuk memulai dari daftar terbaru.
+
+Untuk menyoroti sebuah toko, isi variabel opsional Worker web `FEATURED_STORE_SLUG` dengan slug toko. Sorotan muncul hanya jika ada produk toko tersebut dengan foto dan stok di 20 produk pertama. Hapus variabel untuk menonaktifkannya. Foto diambil dari katalog. Riwayat empat produk terakhir disimpan sebagai slug di sessionStorage tab pembeli dan dapat dihapus dari beranda.

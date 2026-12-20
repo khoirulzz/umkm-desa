@@ -54,7 +54,7 @@ const active = (href: string) => href === '/' ? path === '/'
 </head>
 <body class:list={['min-h-screen',!compact && 'pb-16 lg:pb-0']}>
   <a href="#konten" class="skip-link">Lewati ke konten</a>
-  <header class="header">
+  <header class:list={["header",showSearch && "catalog-header"]}>
     <div class="container-page header-row">
       <a class="brand" href="/" aria-label="Pasar Desa Lambanggelun, beranda">
         <span class="brand-symbol"><Store size={22} stroke-width={1.9} aria-hidden="true" /></span>
@@ -69,7 +69,7 @@ const active = (href: string) => href === '/' ? path === '/'
         <HeaderActions client:load />
       </div>
     </div>
-    {showSearch && <div class="container-page pb-3 lg:hidden"><Search value={search} inputId="pencarian-mobile" /></div>}
+    {showSearch && <div class="container-page pb-2 lg:hidden"><Search value={search} inputId="pencarian-mobile" /></div>}
   </header>
   {demo && <div class="border-b border-[#e8dbc4] bg-[#faf2e2]"><p class="container-page py-1.5 text-xs font-semibold text-warning">Pratinjau lokal · Data fiktif</p></div>}
   <main id="konten" tabindex="-1"><slot /></main>

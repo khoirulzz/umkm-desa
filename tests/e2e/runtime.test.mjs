@@ -42,6 +42,11 @@ test('Cloudflare Workers, D1 and R2 marketplace flows', {timeout:420_000}, async
     assert.match(await (await fetch(base+'/sitemap.xml')).text(),/\/produk\/keripik-singkong/);
     assert.equal((await fetch(base+'/akun/pesanan',{redirect:'manual'})).status,302);
     }
+    const first = await api('/catalog/products?sort=discovery&limit=2');
+    assert.deepEqual(first.data.map(item => item.slug), ['keripik-singkong','beras-lokal']);
+    const rest = await api('/catalog/products?sort=discovery&limit=2&cursor='+first.page.next_cursor);
+    assert.deepEqual(rest.data.map(item => item.slug), ['kopi-bubuk-desa','pisang-kepok']);
+    assert.equal(rest.page.next_cursor,null);
     const search = await api('/catalog/products?q=keripik');
     assert.deepEqual(search.data.map((row) => row.slug),['keripik-singkong']);
     const sorted = await api('/catalog/products?limit=1&sort=price_asc');

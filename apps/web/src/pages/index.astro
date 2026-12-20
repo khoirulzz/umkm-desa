@@ -1,47 +1,58 @@
 ---
-import { ArrowRight, MapPin, BookOpen, CircleQuestionMark, MoveUpRight } from '@lucide/astro';
+import { ArrowRight, BookOpen, CircleQuestionMark, Store as StoreIcon, ShoppingBasket } from '@lucide/astro';
 import type { Category, Product, Store } from '@pasar-desa/api-client';
 import Site from '../layouts/Site.astro';
-import ProductCard from '../components/ProductCard.astro';
+import Recent from '../islands/Recent.svelte';
+import { env } from 'cloudflare:workers';
+import ProductGrid from '../islands/ProductGrid.svelte';
 import StoreCard from '../components/StoreCard.astro';
 import CategoryGrid from '../components/CategoryGrid.astro';
-import { isDemo, load, sidUrl, siteOrigin } from '../lib/server';
+import { isDemo, load, siteOrigin } from '../lib/server';
 const [products,categories,stores] = await Promise.all([
-  load<Product[]>(Astro.request,'/catalog/products?limit=4'),
+  load<Product[]>(Astro.request,'/catalog/products?sort=discovery&limit=20'),
   load<Category[]>(Astro.request,'/catalog/categories'),
   load<Store[]>(Astro.request,'/catalog/stores?limit=3'),
 ]);
 if (products.status !== 200 || categories.status !== 200 || stores.status !== 200) Astro.response.status = 503;
-const sid = sidUrl();
+
+const spotlight = products.data?.find(item => item.store_slug === env.FEATURED_STORE_SLUG && item.image && item.stock > 0);
+
 const schema = {'@context':'https://schema.org','@type':'Organization',name:'Pasar Desa Lambanggelun',url:siteOrigin(Astro.url)};
 ---
 <Site showSearch demo={isDemo()} schema={schema}>
-  <div class="container-page py-4 md:py-6">
-    <div class="mb-3 flex flex-wrap items-center justify-between gap-2 md:mb-4">
-      <p class="inline-flex items-center gap-1.5 text-xs font-semibold text-primary md:text-sm"><MapPin size={16} aria-hidden="true" /> Desa Lambanggelun</p>
-      {sid && <a class="quiet-link" href={sid}>Kembali ke SID <MoveUpRight size={14} aria-hidden="true" /></a>}
-    </div>
-    <section class="hero">
-      <h1>Belanja dekat,<br />dukung usaha lokal.</h1>
-      <p class="mt-2 hidden max-w-[36ch] text-sm leading-relaxed text-[#355347] sm:block">Temukan makanan, hasil kebun, dan kebutuhan harian dari UMKM Desa Lambanggelun.</p>
-      <a href="/produk" class="button mt-3 md:mt-5">Jelajahi produk <ArrowRight size={17} aria-hidden="true" /></a>
-    </section>
-    <section class="mt-6 md:mt-8" aria-labelledby="kategori">
-      <div class="section-heading"><h2 id="kategori">Kategori</h2><a class="quiet-link" href="/produk">Semua produk <ArrowRight size={15} aria-hidden="true" /></a></div>
-      {categories.data?.length ? <CategoryGrid categories={categories.data} /> : <p class="notice">Kategori sedang tidak tersedia.</p>}
-    </section>
-    <section class="mt-6 md:mt-8" aria-labelledby="terbaru">
-      <div class="section-heading"><h2 id="terbaru">Produk terbaru</h2><a class="quiet-link" href="/produk">Lihat semua <ArrowRight size={15} aria-hidden="true" /></a></div>
+  <div class="container-page storefront">
+    <nav aria-label="Kategori produk">
+      {categories.data?.length ? <CategoryGrid categories={categories.data} /> : <a class="quiet-link" href="/produk">Lihat katalog</a>}
+    </nav>
+    <section aria-labelledby="terbaru">
+      <div class="section-heading">
+        <h1 id="terbaru">Terbaru dari UMKM</h1>
+        <a class="quiet-link" href="/produk">Semua produk <ArrowRight size={15} aria-hidden="true" /></a>
+      </div>
       {products.data?.length
-        ? <div class="product-grid">{products.data.map((item, index) => <ProductCard item={item} priority={index < 2} />)}</div>
-        : <p class="panel">{products.status === 200 ? 'Belum ada produk yang tersedia.' : 'Katalog sedang tidak tersedia. Muat ulang halaman untuk mencoba lagi.'}</p>}
+        ? <ProductGrid items={products.data} cursor={products.cursor} priority client:load />
+        : <div class="empty-market">
+            <ShoppingBasket size={36} aria-hidden="true" />
+            {products.status === 200
+              ? <><h2>Etalase masih kosong</h2><p>Produk baru dari UMKM Lambanggelun akan tampil di sini.</p>
+                  <a class="button" href="/jual"><StoreIcon size={17} aria-hidden="true" /> Mulai berjualan</a></>
+              : <><p>Katalog belum bisa dimuat.</p><a class="quiet-link" href="/">Coba lagi</a></>}
+          </div>}
     </section>
+    {spotlight?.image && <a class="mt-6 flex items-center justify-between gap-4 overflow-hidden rounded-xl bg-primary text-white" href={'/toko/'+spotlight.store_slug}>
+      <span class="min-w-0 pl-5"><span class="text-xs">Kenali UMKM Lambanggelun</span>
+        <strong class="line-clamp-2 text-lg">{spotlight.store_name}</strong></span>
+      <img src={spotlight.image} alt={spotlight.name} width="110" height="100" class="h-25 w-28 shrink-0 object-cover" loading="lazy"/>
+    </a>}
+    {(Boolean(stores.data?.length) || stores.status !== 200) && (
     <section class="mt-7 md:mt-9" aria-labelledby="toko">
       <div class="section-heading"><h2 id="toko">Toko di sekitar kita</h2><a class="quiet-link" href="/toko">Lihat toko <ArrowRight size={15} aria-hidden="true" /></a></div>
       {stores.data?.length
-        ? <div class="grid gap-3 md:grid-cols-3">{stores.data.map((store) => <StoreCard store={store} />)}</div>
+        ? <div class="grid gap-3 md:grid-cols-3">{stores.data.map((store) => <StoreCard store={store} products={products.data?.filter(item => item.store_slug === store.slug)} />)}</div>
         : <p class="panel">{stores.status === 200 ? 'Belum ada toko yang terverifikasi.' : 'Daftar toko sedang tidak tersedia.'}</p>}
     </section>
+    )}
+    <Recent client:visible />
     <div class="mt-7 grid gap-3 sm:grid-cols-2">
       <a href="/panduan" class="panel quiet-link"><BookOpen size={20} aria-hidden="true" /> Panduan belanja dan berjualan <ArrowRight size={15} class="ml-auto" aria-hidden="true" /></a>
       <a href="/bantuan" class="panel quiet-link"><CircleQuestionMark size={20} aria-hidden="true" /> Bantuan dan pengaduan <ArrowRight size={15} class="ml-auto" aria-hidden="true" /></a>

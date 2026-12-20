@@ -7,7 +7,7 @@ import { runtime } from './harness.mjs';
 test('responsive storefront, keyboard navigation, cart and checkout', {timeout:420_000}, async (test) => {
   const instance = await runtime();
   test.after(() => instance.close());
-  const executablePath = existsSync('/usr/bin/chromium') ? '/usr/bin/chromium' : undefined;
+  const executablePath = process.env.CHROMIUM_PATH || (existsSync('/usr/bin/chromium') ? '/usr/bin/chromium' : undefined);
   const browser = await chromium.launch({executablePath});
   test.after(() => browser.close());
   const {base,users} = instance;
@@ -15,7 +15,7 @@ test('responsive storefront, keyboard navigation, cart and checkout', {timeout:4
   mkdirSync(screenshotDirectory,{recursive:true});
   const desktop = await browser.newPage({viewport:{width:1440,height:1000}});
   await desktop.goto(base);
-  await expect(desktop.getByRole('heading',{name:'Belanja dekat, dukung usaha lokal.'})).toBeVisible();
+  await expect(desktop.getByRole('heading',{name:'Terbaru dari UMKM'})).toBeVisible();
   await desktop.screenshot({path:screenshotDirectory+'/desktop.png',fullPage:true});
   await desktop.close();
 
@@ -34,8 +34,17 @@ test('responsive storefront, keyboard navigation, cart and checkout', {timeout:4
   }
   await page.setViewportSize({width:360,height:800});
   await page.screenshot({path:screenshotDirectory+'/mobile.png',fullPage:true});
+  assert.ok((await page.locator('.product-grid').boundingBox()).y < 320);
+  assert.ok((await page.locator('.category-grid').boundingBox()).height < 86);
+  await page.getByRole('button',{name:'Pilih varian Keripik Singkong'}).click();
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await page.getByRole('dialog').getByRole('button',{name:/Pedas/}).click();
+  await expect(page.getByRole('link',{name:'Keranjang, 1 barang'})).toBeVisible();
+  await page.getByRole('button',{name:'Tambah Beras Lokal'}).click();
+  await expect(page.getByRole('link',{name:'Keranjang, 2 barang'})).toBeVisible();
+  await page.evaluate(() => localStorage.removeItem('pasar.cart.v1'));
   await page.getByRole('link',{name:'Keripik Singkong',exact:true}).click();
-  const variant = page.getByLabel('Varian');
+  const variant = page.getByRole('combobox',{name:/Varian/});
   await expect(variant).toBeEnabled();
   await expect(page.getByText('Rp8.000',{exact:true})).toBeVisible();
   await variant.selectOption('demo-var-2');
@@ -63,5 +72,13 @@ test('responsive storefront, keyboard navigation, cart and checkout', {timeout:4
   await page.getByRole('button',{name:/Buat pesanan/}).click();
   await expect(page.getByRole('heading',{name:'Detail pesanan'})).toBeVisible();
   await expect(page.getByText('Menunggu konfirmasi toko',{exact:true}).first()).toBeVisible();
+  await page.goto(base);
+  await page.locator('footer').scrollIntoViewIfNeeded();
+  await expect(page.getByRole('heading',{name:'Terakhir dilihat'})).toBeVisible();
+  await page.getByRole('button',{name:'Hapus riwayat'}).click();
+  await expect(page.getByRole('heading',{name:'Terakhir dilihat'})).toHaveCount(0);
+  await page.goto(base+'/produk');
+  await page.getByRole('button',{name:'Filter dan urutkan'}).click();
+  await expect(page.locator('select[name="sort"]')).toBeVisible();
   assert.deepEqual(scriptErrors,[]);
 });

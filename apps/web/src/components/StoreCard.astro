@@ -1,7 +1,8 @@
 ---
 import { Store as StoreIcon, MapPin, ArrowUpRight, BadgeCheck } from '@lucide/astro';
-import type { Store } from '@pasar-desa/api-client';
-const { store } = Astro.props as {store:Store};
+import type { Store, Product } from '@pasar-desa/api-client';
+const { store, products = [] } = Astro.props as {store:Store; products?:Product[]};
+const photos = products.filter(item => item.image).slice(0,3);
 ---
 <article class="panel">
   <div class="flex min-w-0 items-start gap-3">
@@ -11,6 +12,11 @@ const { store } = Astro.props as {store:Store};
       <p class="muted mt-0.5 flex items-start gap-1.5"><MapPin size={15} class="mt-1 shrink-0" aria-hidden="true" />{store.public_location}</p>
     </div>
   </div>
+  {photos.length > 0 && <div class="mt-3 flex gap-2">
+    {photos.map(item => <a class="w-[31%]" href={'/produk/'+item.slug} aria-label={'Lihat '+item.name}>
+      <img class="aspect-square w-full rounded-lg object-cover" src={item.image!} alt="" width="120" height="120" loading="lazy" />
+    </a>)}
+  </div>}
   <p class="mt-3 line-clamp-2 text-sm text-muted">{store.description}</p>
   <div class="mt-3 flex flex-wrap items-center justify-between gap-2">
     <span class="chip"><BadgeCheck size={14} aria-hidden="true" /> UMKM terverifikasi</span>

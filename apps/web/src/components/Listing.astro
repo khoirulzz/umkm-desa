@@ -2,7 +2,7 @@
 import { ArrowRight, SlidersHorizontal } from '@lucide/astro';
 import type { Category, Product, Store } from '@pasar-desa/api-client';
 import Site from '../layouts/Site.astro';
-import ProductCard from './ProductCard.astro';
+import ProductGrid from '../islands/ProductGrid.svelte';
 import Status from './Status.astro';
 import { isDemo, load, siteOrigin } from '../lib/server';
 const { categorySlug = '', store = null, searchMode = false } = Astro.props as { categorySlug?:string; store?:Store | null; searchMode?:boolean };
@@ -46,7 +46,11 @@ const schema = category ? {'@context':'https://schema.org','@type':'BreadcrumbLi
     {!store && <h1 class="mb-3">{title}</h1>}
     {q && <p class="muted mb-4">Hasil pencarian untuk “{q}”</p>}
     <div class="grid gap-5 lg:grid-cols-[228px_minmax(0,1fr)]">
-      <aside class="panel self-start">
+      <aside class="self-start min-w-0">
+        <button id="filter-toggle" class="button button-secondary mb-2 w-full lg:hidden" aria-controls="filters" aria-expanded="false">
+          <SlidersHorizontal size={17} aria-hidden="true"/> Filter dan urutkan{filtered ? ' · Aktif' : ''}
+        </button>
+        <div id="filters" class="panel">
         <form action={path} class="stack">
           <h2 class="flex items-center gap-2 text-base!"><SlidersHorizontal size={18} aria-hidden="true" /> Filter produk</h2>
           {q && <input type="hidden" name="q" value={q} />}
@@ -66,10 +70,11 @@ const schema = category ? {'@context':'https://schema.org','@type':'BreadcrumbLi
           <button class="button" type="submit">Tampilkan</button>
           {filtered && <a class="quiet-link" href={path}>Bersihkan filter</a>}
         </form>
+        </div>
       </aside>
-      <section aria-label="Daftar produk">
+      <section class="min-w-0" aria-label="Daftar produk">
         {products.data?.length
-          ? <div class="product-grid xl:grid-cols-3!">{products.data.map((item,index) => <ProductCard item={item} priority={index < 2} />)}</div>
+          ? <ProductGrid items={products.data} priority client:load />
           : <div class="panel"><h2>{store ? 'Toko ini belum memiliki produk yang tersedia.' : 'Produk belum ditemukan'}</h2><p class="muted mt-2">Coba kategori lain atau ubah kata pencarian.</p></div>}
         {(products.cursor || input.has('cursor')) && <nav class="mt-4 flex flex-wrap gap-2" aria-label="Halaman hasil">
           {input.has('cursor') && <a class="button button-secondary" href={previous.pathname+previous.search}>Halaman awal</a>}
@@ -79,3 +84,15 @@ const schema = category ? {'@context':'https://schema.org','@type':'BreadcrumbLi
     </div>
   </div>}
 </Site>
+
+<script>
+  const toggle = document.getElementById('filter-toggle');
+  const filters = document.getElementById('filters');
+  if (toggle && filters) {
+    filters.classList.add('max-lg:hidden');
+    toggle.addEventListener('click', () => {
+      const hidden = filters.classList.toggle('max-lg:hidden');
+      toggle.setAttribute('aria-expanded', String(!hidden));
+    });
+  }
+</script>
