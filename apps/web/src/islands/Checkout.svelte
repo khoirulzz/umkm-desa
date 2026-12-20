@@ -13,6 +13,18 @@
   let area = $state('');
   let name = $state(untrack(() => profile.display_name === 'Pembeli' ? '' : profile.display_name));
   let phone = $state(untrack(() => profile.phone ?? ''));
+  let pin = $state<{latitude:number;longitude:number} | null>(null);
+  let showMap = $state(false);
+  let locationMessage = $state('');
+  const selectedArea = $derived(store?.areas.find(row => row.id === area));
+  function locate() {
+    if (!navigator.geolocation) { locationMessage = 'Lokasi perangkat tidak tersedia.'; return; }
+    locationMessage = 'Mencari lokasi…';
+    navigator.geolocation.getCurrentPosition(({coords}) => {
+      pin = {latitude:Number(coords.latitude.toFixed(6)),longitude:Number(coords.longitude.toFixed(6))};
+      locationMessage = 'Titik lokasi ditambahkan. Periksa titiknya sebelum memesan.';
+    }, () => { locationMessage = 'Lokasi tidak tersedia. Isi alamat dan patokan atau masukkan koordinat.'; }, {enableHighAccuracy:true,timeout:10000});
+  }
   let address = $state('');
   let quote = $state<Quote | null>(null);
   let previousTotal = $state<number | null>(null);
@@ -25,7 +37,7 @@
   let pendingKey = $state('');
   let allowResubmit = false;
   let pendingScope = '';
-  type Payload = QuoteRequest & { recipient:{name:string;phone:string;address:string|null};quote_fingerprint:string };
+  type Payload = QuoteRequest & { recipient:{name:string;phone:string;address:string|null;pin?:{latitude:number;longitude:number}};quote_fingerprint:string };
   let sent = $state<Payload | null>(null);
 
   function pending(id: string) { return 'pasar.checkout.'+profile.id+'.'+id; }
@@ -105,7 +117,7 @@
         error = 'Pesanan belum ditemukan. Periksa lagi sebelum mengirim ulang pesanan.';
         return;
       }
-      if (!sent && quote) sent = {...selection,recipient:{name,phone,address:fulfillment === 'delivery' ? address : null},quote_fingerprint:quote.quote_fingerprint};
+      if (!sent && quote) sent = {...selection,recipient:{name,phone,address:fulfillment === 'delivery' ? address : null,...(fulfillment === 'delivery' && pin ? {pin} : {})},quote_fingerprint:quote.quote_fingerprint};
       pendingKey ||= crypto.randomUUID();
       sessionStorage.setItem(pendingScope,pendingKey);
       const result = await request<Order>('/orders',{method:'POST',body:sent,key:pendingKey});
@@ -170,7 +182,32 @@
         {:else if store.pickup_instructions}<p class="muted">{store.pickup_instructions}</p>{/if}
         <label class="field">Nama penerima<input autocomplete="name" minlength="2" maxlength="100" required bind:value={name} /></label>
         <label class="field">Nomor HP<input type="tel" inputmode="tel" autocomplete="tel" pattern={'\\+?[0-9]{8,16}'} required bind:value={phone} /></label>
-        {#if fulfillment === 'delivery'}<label class="field">Alamat dan patokan<textarea autocomplete="street-address" minlength="5" maxlength="400" required bind:value={address}></textarea></label>{/if}
+        {#if fulfillment === 'delivery'}
+          <label class="field">Dusun, alamat dan patokan<textarea autocomplete="street-address" minlength="5" maxlength="400" required bind:value={address}></textarea></label>
+          <button class="button button-secondary" type="button" aria-expanded={showMap} onclick={() => showMap = !showMap}>Titik pengantaran (opsional)</button>
+          {#if showMap}
+            {#if selectedArea?.latitude != null && selectedArea.longitude != null}
+              {@const {latitude,longitude} = selectedArea}
+              <iframe title="Peta referensi desa" class="w-full rounded-lg border" height="220" loading="lazy" referrerpolicy="no-referrer" src={'https://www.openstreetmap.org/export/embed.html?bbox='+[longitude-.025,latitude-.02,longitude+.025,latitude+.02].join(',')+'&layer=mapnik'}></iframe>
+            {/if}
+            <button class="button button-secondary" type="button" onclick={locate}>Gunakan lokasi perangkat</button>
+            <p role="status" class="muted">{locationMessage}</p>
+            {#if pin}
+              <a class="quiet-link" target="_blank" rel="noreferrer" href={'https://www.google.com/maps?q='+pin.latitude+','+pin.longitude}>Periksa titik di peta</a>
+              <button class="quiet-link" type="button" onclick={() => {pin = null; locationMessage = '';}}>Hapus titik</button>
+            {/if}
+            <label class="field">Atau tempel koordinat (lintang, bujur)
+              <input placeholder="-7.12, 109.563" onchange={(event) => {
+                const parts = event.currentTarget.value.trim().split(',');
+                const [latitude,longitude] = parts.map(Number);
+                if (parts.length === 2 && parts.every(part => part.trim()) && Math.abs(latitude) <= 90 && Math.abs(longitude) <= 180) {
+                  pin = {latitude,longitude}; locationMessage = 'Titik lokasi ditambahkan.';
+                } else { pin = null; locationMessage = 'Masukkan dua angka yang dipisahkan koma.'; }
+              }}/>
+            </label>
+            <p class="muted">Titik membantu kurir menemukan alamat. Ongkir mengikuti area yang dipilih.</p>
+          {/if}
+        {/if}
       </fieldset>
     </div>
     <section class="panel stack lg:sticky lg:top-4" aria-label="Ringkasan checkout">

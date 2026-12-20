@@ -1,7 +1,7 @@
 <script lang="ts">
   import { untrack } from 'svelte';
   import type { Area, SellerStore } from '@pasar-desa/api-client';
-  import { errorMessage, request, storeStatus } from '../lib/browser';
+  import { errorMessage, money, request, storeStatus } from '../lib/browser';
   let { store, areas, editing }: {store:SellerStore | null;areas:Area[];editing:boolean} = $props();
   let name = $state(untrack(() => store?.name ?? ''));
   let description = $state(untrack(() => store?.description ?? ''));
@@ -10,9 +10,20 @@
   let contact = $state(untrack(() => store?.public_contact ?? ''));
   let pickup = $state(untrack(() => store?.pickup === 1));
   let instructions = $state(untrack(() => store?.pickup_instructions ?? ''));
-  let fees = $state(untrack(() => areas.map((area) => ({ id:area.id,name:area.name,
+  let village = $state('');
+  let fees = $state(untrack(() => areas.map((area) => ({ id:area.id,name:area.name,latitude:area.latitude,longitude:area.longitude,
     selected:store?.areas.some((entry) => entry.area_id === area.id) ?? false,
-    fee:store?.areas.find((entry) => entry.area_id === area.id)?.fee_idr ?? 0 }))));
+    fee:store?.areas.find((entry) => entry.area_id === area.id)?.fee_idr ?? 0,
+    dynamic: Boolean(store?.areas.find((entry) => entry.area_id === area.id)?.road_m),
+    km: (store?.areas.find((entry) => entry.area_id === area.id)?.road_m ?? 0) / 1000,
+    minutes: store?.areas.find((entry) => entry.area_id === area.id)?.travel_min ?? 0,
+    perKm: store?.areas.find((entry) => entry.area_id === area.id)?.per_km_idr ?? 0,
+    perMinute: store?.areas.find((entry) => entry.area_id === area.id)?.per_min_idr ?? 0 }))));
+  function estimatedFee(row: typeof fees[number]) {
+    if (!row.dynamic) return row.fee;
+    const total = row.fee + Math.ceil(Math.round(row.km * 1000) * row.perKm / 1000) + row.minutes * row.perMinute;
+    return Math.min(1_000_000_000, Math.ceil(total / 500) * 500);
+  }
   let step = $state(1);
   let busy = $state(false);
   let message = $state('');
@@ -28,7 +39,10 @@
       await request<SellerStore>(editing ? '/seller/store' : '/stores/applications',{
         method: editing ? 'PATCH' : 'POST',body:{name,description,public_location:publicLocation,
           public_contact:showContact ? contact : null,pickup,pickup_instructions:pickup ? instructions : null,version:store?.version,
-          areas:fees.filter((row) => row.selected).map((row) => ({area_id:row.id,fee_idr:row.fee}))},
+          areas:fees.filter((row) => row.selected).map((row) => ({
+            area_id:row.id,fee_idr:row.fee,
+            ...(row.dynamic ? {road_m:Math.round(row.km*1000),travel_min:row.minutes,per_km_idr:row.perKm,per_min_idr:row.perMinute} : {}),
+          }))},
       });
       location.reload();
     } catch (error) { failed = true; message = errorMessage(error); }
@@ -61,11 +75,33 @@
       {#if pickup}<label class="field">Petunjuk pengambilan<input required minlength="3" maxlength="300" bind:value={instructions} /></label>{/if}
       {#if fees.length}
         <fieldset class="stack"><legend class="font-bold">Area pengantaran</legend>
-          {#each fees as row (row.id)}
-            <div class="flex flex-wrap items-end gap-3">
-              <label class="toggle"><input type="checkbox" bind:checked={row.selected} /> {row.name}</label>
-              {#if row.selected}<label class="field">Tarif (rupiah)<input required type="number" min="0" max="1000000000" step="1" bind:value={row.fee} /></label>{/if}
-            </div>
+          <label class="field">Tambah desa atau dusun
+            <select bind:value={village} onchange={() => {
+              const zone = fees.find(row => row.id === village);
+              if (zone) zone.selected = true;
+              village = '';
+            }}>
+              <option value="">Pilih area di Kecamatan Paninggaran</option>
+              {#each fees.filter(row => !row.selected) as row (row.id)}<option value={row.id}>{row.name}</option>{/each}
+            </select>
+          </label>
+          {#each fees.filter(row => row.selected) as row (row.id)}
+            <section class="stack border-t pt-3">
+              <div class="group-top"><strong>{row.name}</strong><button class="quiet-link" type="button" onclick={() => row.selected = false}>Nonaktifkan</button></div>
+              <label class="toggle"><input type="checkbox" bind:checked={row.dynamic}/> Hitung dari rute</label>
+              <label class="field">{row.dynamic ? 'Biaya dasar (Rp)' : 'Tarif tetap (Rp)'}<input required type="number" min="0" max="1000000000" step="1" bind:value={row.fee} /></label>
+              {#if row.dynamic}
+                <p class="muted">Ukur jarak dan waktu satu arah dari toko lewat jalan yang bisa dilalui kurir. Buat area terpisah lewat pengelola untuk dusun yang rutenya berbeda.</p>
+                {#if row.latitude != null && row.longitude != null}
+                  <a class="quiet-link" target="_blank" rel="noreferrer" href={'https://www.google.com/maps/dir/?api=1&destination='+row.latitude+','+row.longitude}>Cek rute ke titik referensi desa</a>
+                {/if}
+                <label class="field">Jarak jalan (km)<input required type="number" min="0.1" max="100" step="0.001" bind:value={row.km}/></label>
+                <label class="field">Waktu tempuh (menit)<input required type="number" min="1" max="360" bind:value={row.minutes}/></label>
+                <label class="field">Tarif per km (Rp)<input required type="number" min="0" max="100000" bind:value={row.perKm}/></label>
+                <label class="field">Tarif per menit (Rp)<input required type="number" min="0" max="10000" bind:value={row.perMinute}/></label>
+                <p><strong>{money(estimatedFee(row))}</strong> · dibulatkan ke atas per Rp500</p>
+              {/if}
+            </section>
           {/each}
         </fieldset>
       {/if}
@@ -73,7 +109,7 @@
     {#if !editing && step === 3}
       <div><h2>{name}</h2><p class="mt-2">{description}</p><p class="muted mt-1">{publicLocation}</p>
         {#if pickup}<p class="mt-2 text-sm">Ambil sendiri · {instructions}</p>{/if}
-        {#each fees.filter((row) => row.selected) as row (row.id)}<p class="text-sm">{row.name} · Rp{row.fee}</p>{/each}
+        {#each fees.filter((row) => row.selected) as row (row.id)}<p class="text-sm">{row.name} · {money(estimatedFee(row))}</p>{/each}
         {#if showContact}<p class="text-sm">Nomor publik · {contact}</p>{/if}
       </div>
     {/if}

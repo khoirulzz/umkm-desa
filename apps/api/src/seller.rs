@@ -13,7 +13,7 @@ pub async fn store_profile(db: &D1Database, village: &str, user: &User) -> ApiRe
     let Some(mut value) = own_store(db, village, user).await? else {
         return json_ok(Value::Null);
     };
-    value["areas"] = json!(rows(db,"SELECT d.area_id,d.fee_idr,a.name,a.active FROM store_delivery d JOIN areas a ON a.id=d.area_id
+    value["areas"] = json!(rows(db,"SELECT d.area_id,d.fee_idr,d.road_m,d.travel_min,d.per_km_idr,d.per_min_idr,a.name,a.active FROM store_delivery d JOIN areas a ON a.id=d.area_id
         WHERE d.store_id=? AND d.active=1 ORDER BY a.name",json!([value["id"]])).await?);
     json_ok(with_iso(value, &["created_at", "updated_at"]))
 }
@@ -83,13 +83,24 @@ pub async fn save_store(
         return Err(INVALID);
     }
     let area_entries = data["areas"].as_array().ok_or(INVALID)?;
-    if area_entries.len() > 20 || (!pickup && area_entries.is_empty()) {
+    if area_entries.len() > 30 || (!pickup && area_entries.is_empty()) {
         return Err(INVALID);
     }
     let mut areas = HashSet::new();
     for entry in area_entries {
         let area = require_id(text(entry, "area_id", 1, 80)?)?;
         integer(entry, "fee_idr", 0, pasar_domain::MAX_PRICE)?;
+        if !entry["road_m"].is_null() {
+            integer(entry, "road_m", 100, 100000)?;
+            integer(entry, "travel_min", 1, 360)?;
+            integer(entry, "per_km_idr", 0, 100000)?;
+            integer(entry, "per_min_idr", 0, 10000)?;
+        } else if ["travel_min", "per_km_idr", "per_min_idr"]
+            .iter()
+            .any(|key| !entry[key].is_null())
+        {
+            return Err(INVALID);
+        }
         if !areas.insert(area) {
             return Err(INVALID);
         }
@@ -160,9 +171,9 @@ pub async fn save_store(
     for entry in area_entries {
         statements.push(stmt(
             db,
-            "INSERT INTO store_delivery(village_id,store_id,area_id,fee_idr)
-            SELECT ?1,?2,id,?4 FROM areas WHERE village_id=?1 AND id=?3 AND active=1",
-            json!([village, store_id, entry["area_id"], entry["fee_idr"]]),
+            "INSERT INTO store_delivery(village_id,store_id,area_id,fee_idr,road_m,travel_min,per_km_idr,per_min_idr)
+            SELECT ?1,?2,id,?4,?5,?6,coalesce(?7,0),coalesce(?8,0) FROM areas WHERE village_id=?1 AND id=?3 AND active=1",
+            json!([village, store_id, entry["area_id"], entry["fee_idr"],entry["road_m"],entry["travel_min"],entry["per_km_idr"],entry["per_min_idr"]]),
         )?);
         let area_guard = id()?;
         statements.push(guard(db, &area_guard)?);
@@ -517,4 +528,16 @@ pub async fn summary(req: &Request, db: &D1Database, store: &Value) -> ApiResult
       (SELECT coalesce(sum(p.amount_idr),0) FROM orders o JOIN payments p ON p.order_id=o.id WHERE o.store_id=?1 AND p.status='paid' AND p.paid_at>=?2) sales_idr",
       json!([store["id"],start])).await?.ok_or(SERVICE)?;
     json_ok(sales)
+}
+
+pub fn delivery_fee(service: &Value) -> i64 {
+    let base = service["fee_idr"].as_i64().unwrap_or(0);
+    let Some(meters) = service["road_m"].as_i64() else {
+        return base;
+    };
+    let per_km = service["per_km_idr"].as_i64().unwrap_or(0);
+    let per_minute = service["per_min_idr"].as_i64().unwrap_or(0);
+    let minutes = service["travel_min"].as_i64().unwrap_or(0);
+    let rupiah = base + (meters * per_km + 999) / 1000 + minutes * per_minute;
+    ((rupiah + 499) / 500 * 500).min(pasar_domain::MAX_PRICE)
 }

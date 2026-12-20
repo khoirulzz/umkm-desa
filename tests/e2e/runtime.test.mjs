@@ -93,11 +93,18 @@ test('Cloudflare Workers, D1 and R2 marketplace flows', {timeout:420_000}, async
     const changed = await submit('/orders',buyer,stale,randomUUID());
     assert.equal(changed.status,409);
     assert.equal(changed.problem.fields.quote.total_idr,9000);
+    const allAreas = await api('/catalog/areas');
+    assert.equal(allAreas.data.filter(area => area.bps_code).length,15);
+    instance.sql("UPDATE store_delivery SET road_m=4200,travel_min=18,per_km_idr=1000,per_min_idr=100 WHERE area_id='demo-area'");
     const input = {...checkout('demo-var-3'),fulfillment:'delivery',area_id:'demo-area'};
+    assert.equal((await submit('/checkout/quote',buyer,input)).data.delivery_fee_idr,9000);
     const quoted = await getQuote(buyer,input);
-    const created = await submit('/orders',buyer,{...quoted,recipient:{...recipient,address:'Alamat uji dan patokan'}},randomUUID());
+    const created = await submit('/orders',buyer,{...quoted,recipient:{...recipient,address:'Alamat uji dan patokan',pin:{latitude:-7.12,longitude:109.563}}},randomUUID());
     assert.equal(created.status,201,JSON.stringify(created));
-    assert.equal(created.data.total_idr,18000);
+    assert.equal(created.data.total_idr,24000);
+    assert.equal(created.data.delivery_latitude,-7.12);
+    assert.equal(created.data.delivery_longitude,109.563);
+    instance.sql("UPDATE store_delivery SET road_m=NULL,travel_min=NULL,per_km_idr=0,per_min_idr=0 WHERE area_id='demo-area'");
     const path = '/seller/orders/'+created.data.id+'/transition';
     let version = created.data.version;
     for (const action of ['accept','prepare','dispatch','complete']) {

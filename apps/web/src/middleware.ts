@@ -21,7 +21,7 @@ export const onRequest = defineMiddleware(async ({ request, url }, next) => {
   if (!isApi) {
     const providerFrame = env.FIREBASE_AUTH_DOMAIN && /^[a-z0-9.-]+$/i.test(env.FIREBASE_AUTH_DOMAIN)
       ? ' https://' + env.FIREBASE_AUTH_DOMAIN : '';
-    headers.set('Content-Security-Policy', "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; img-src 'self' https: data: blob:; font-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline' https://apis.google.com; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://www.googleapis.com; frame-src 'self' https://accounts.google.com" + providerFrame);
+    headers.set('Content-Security-Policy', "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; img-src 'self' https: data: blob:; font-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline' https://apis.google.com; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://www.googleapis.com; frame-src 'self' https://accounts.google.com https://www.openstreetmap.org" + providerFrame);
   }
   return new Response(response.body,{status:response.status,statusText:response.statusText,headers});
 });

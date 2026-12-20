@@ -65,6 +65,9 @@
     </section>
     <section class="panel"><h2>{order.fulfillment === 'pickup' ? 'Ambil sendiri' : 'Antar ke rumah'}</h2>
       <p class="mt-2">{order.recipient_name} · {order.recipient_phone}</p>
+      {#if order.delivery_latitude != null && order.delivery_longitude != null}
+        <a class="quiet-link" target="_blank" rel="noreferrer" href={'https://www.google.com/maps?q='+order.delivery_latitude+','+order.delivery_longitude}>Buka titik pengantaran di peta</a>
+      {/if}
       {#if order.address_snapshot}<p class="text-wrap whitespace-pre-line text-sm">{order.address_snapshot}</p>{/if}
       {#if order.area_name_snapshot}<p class="muted">{order.area_name_snapshot}</p>{/if}
       {#if order.pickup_instructions_snapshot}<p class="muted">{order.pickup_instructions_snapshot}</p>{/if}

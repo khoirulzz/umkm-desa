@@ -25,3 +25,12 @@ Rilis Worker API terlebih dahulu agar `GET /api/v1/catalog/products?sort=discove
 Beranda menampilkan satu produk per toko per putaran, terbaru lebih dahulu di setiap putaran. Produk yang stoknya habis muncul setelah semua produk yang tersedia. Perubahan stok atau publikasi di tengah sesi dapat mengubah posisi produk. Muat ulang beranda untuk memulai dari daftar terbaru.
 
 Untuk menyoroti sebuah toko, isi variabel opsional Worker web `FEATURED_STORE_SLUG` dengan slug toko. Sorotan muncul hanya jika ada produk toko tersebut dengan foto dan stok di 20 produk pertama. Hapus variabel untuk menonaktifkannya. Foto diambil dari katalog. Riwayat empat produk terakhir disimpan sebagai slug di sessionStorage tab pembeli dan dapat dihapus dari beranda.
+
+## Pengantaran lokal Paninggaran
+
+Migrasi `0005_local_delivery.sql` mengisi 15 desa menurut BPS Kabupaten Pekalongan, *Kecamatan Paninggaran Dalam Angka 2024*, tabel 3.1. Titik referensi desa berasal dari OpenAdminData (kode kecamatan 3326020) dan hanya dipakai untuk orientasi peta. Migrasi tidak mengaktifkan pengantaran otomatis untuk toko.
+
+- Pengelola dapat membuat area dusun lewat **Admin → Wilayah**. Gunakan nama yang jelas seperti **Desa · Dusun**. Pisahkan dusun yang rutenya jauh dari area pusat desa.
+- Penjual memilih area dari **Kelola toko → Toko**, lalu menentukan tarif tetap atau mengisi jarak jalan dan menit tempuh satu arah dari lokasi toko. Biaya dasar, tarif per km dan tarif per menit harus mencerminkan biaya aktual, termasuk perjalanan kembali bila diperlukan.
+- Backend membulatkan biaya rute ke atas ke kelipatan Rp500. Tarif tampil saat memilih wilayah dan disalin ke pesanan. Tarif tetap yang sudah ada tetap berlaku.
+- Ukur atau periksa rute motor secara lokal sebelum membuka area. Titik pengantaran opsional dipakai di detail pesanan untuk navigasi. Titik pribadi pembeli tidak dipakai untuk menghitung ongkir atau dimasukkan ke iframe peta desa.

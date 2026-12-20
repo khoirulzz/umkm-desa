@@ -58,7 +58,7 @@ fn quote_response(env: &Env, buyer: &str, mut quote: Value) -> ApiResult<Value> 
 async fn quote_data(db: &D1Database, village: &str, input: &QuoteRequest) -> ApiResult<Value> {
     let service = one(
         db,
-        "SELECT s.id,s.name,s.pickup_instructions,d.fee_idr,a.name area_name
+        "SELECT s.id,s.name,s.pickup_instructions,d.fee_idr,d.road_m,d.travel_min,d.per_km_idr,d.per_min_idr,a.name area_name
         FROM stores s LEFT JOIN store_delivery d ON d.store_id=s.id AND d.area_id=?3 AND d.active=1
         LEFT JOIN areas a ON a.id=d.area_id AND a.active=1
         WHERE s.village_id=?1 AND s.id=?2 AND s.status='active'
@@ -100,7 +100,7 @@ async fn quote_data(db: &D1Database, village: &str, input: &QuoteRequest) -> Api
         );
         prices.push((unit, line.quantity));
     }
-    let fee = service["fee_idr"].as_i64().unwrap_or(0);
+    let fee = crate::seller::delivery_fee(&service);
     let (subtotal, total) = order_total(prices, fee).ok_or(INVALID)?;
     Ok(
         json!({"items":items,"store_id":input.store_id,"store_name":service["name"],
@@ -180,6 +180,7 @@ pub async fn create(
         .map(str::to_owned);
     if input.fulfillment == "pickup" {
         recipient.address = None;
+        recipient.pin = None;
     }
     if !(2..=100).contains(&recipient.name.chars().count())
         || recipient.name.chars().any(char::is_control)
@@ -190,6 +191,11 @@ pub async fn create(
                     || address.chars().any(|c| c.is_control() && c != '\n')
             }))
     {
+        return Err(INVALID);
+    }
+    if recipient.pin.as_ref().is_some_and(|pin| {
+        !(-90.0..=90.0).contains(&pin.latitude) || !(-180.0..=180.0).contains(&pin.longitude)
+    }) {
         return Err(INVALID);
     }
     let fingerprint =
@@ -229,11 +235,11 @@ pub async fn create(
         stmt(db,"INSERT INTO idempotency_keys VALUES (?,'checkout',?,?,?,?)",json!([user.id,key,fingerprint,order_id,time+604_800_000]))?,
         stmt(db,"INSERT INTO orders(id,village_id,store_id,buyer_id,order_number,status,fulfillment,
           subtotal_idr,delivery_fee_idr,total_idr,expected_items,recipient_name,recipient_phone,address_snapshot,area_id,area_name_snapshot,
-          store_name_snapshot,pickup_instructions_snapshot,confirm_by,transition_request_id,updated_at,created_at)
-          VALUES (?,?,?,?,?,'pending',?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+          store_name_snapshot,pickup_instructions_snapshot,confirm_by,transition_request_id,updated_at,created_at,delivery_latitude,delivery_longitude)
+          VALUES (?,?,?,?,?,'pending',?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
           json!([order_id,village,input.store_id,user.id,number,input.fulfillment,quote["subtotal_idr"],quote["delivery_fee_idr"],
             quote["total_idr"],items.len(),recipient.name,recipient.phone,recipient.address,input.area_id,quote["area_name"],
-            quote["store_name"],quote["pickup_instructions"],time+minutes*60000,request_id,time,time]))?,
+            quote["store_name"],quote["pickup_instructions"],time+minutes*60000,request_id,time,time,recipient.pin.as_ref().map(|p| p.latitude),recipient.pin.as_ref().map(|p| p.longitude)]))?,
     ];
     for item in items {
         statements.push(stmt(

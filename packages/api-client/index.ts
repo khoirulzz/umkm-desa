@@ -9,7 +9,7 @@ export interface ApiProblem {
   request_id: string;
 }
 export interface Category { id: string; slug: string; name: string }
-export interface Area { id: string; name: string; fee_idr?: number }
+export interface Area { id: string; name: string; fee_idr?: number; latitude?: number | null; longitude?: number | null; bps_code?: string | null; road_m?: number | null; travel_min?: number | null }
 export interface Variant { id: string; label: string; price_idr: number; stock: number; active?: number; version?: number }
 export interface Store {
   id: string;
@@ -69,13 +69,14 @@ export interface OrderSummary {
 }
 export interface Order extends OrderSummary {
   version: number; subtotal_idr: number; delivery_fee_idr: number; recipient_name: string; recipient_phone: string;
+  delivery_latitude?: number | null; delivery_longitude?: number | null;
   address_snapshot: string | null; pickup_instructions_snapshot: string | null; area_name_snapshot: string | null;
   store_status: string; transition_reason: string | null;
   items: (CartLine & { product_name_snapshot: string; variant_label_snapshot: string; line_total_idr: number })[];
   events: { to_status: string; reason: string | null; created_at: string }[];
 }
 export interface SellerStore extends Omit<Store, 'delivery'> {
-  version: number; status: string; reason: string | null; areas: { area_id: string; name: string; fee_idr: number }[];
+  version: number; status: string; reason: string | null; areas: { area_id: string; name: string; fee_idr: number; road_m?: number | null; travel_min?: number | null; per_km_idr?: number; per_min_idr?: number }[];
 }
 export interface SellerProduct {
   id: string; slug: string; name: string; description: string; status: string; reason: string | null; version: number;
