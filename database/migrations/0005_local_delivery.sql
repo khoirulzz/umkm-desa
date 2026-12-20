@@ -29,3 +29,24 @@ INSERT INTO areas (id, village_id, name, active, bps_code, latitude, longitude) 
  ('bps-3326020015', 'lambanggelun', 'Bedagung', 1, '3326020015', -7.139, 109.61)
 ON CONFLICT(village_id, name) DO UPDATE SET
   bps_code = excluded.bps_code, latitude = excluded.latitude, longitude = excluded.longitude;
+
+CREATE VIEW store_delivery_rates AS
+SELECT d.*, CASE WHEN road_m IS NULL THEN fee_idr
+  ELSE min(1000000000, ((fee_idr + (road_m * per_km_idr + 999) / 1000
+    + travel_min * per_min_idr + 499) / 500) * 500)
+  END AS effective_fee_idr
+FROM store_delivery d;
+
+DROP TRIGGER guard_order_insert;
+CREATE TRIGGER guard_order_insert BEFORE INSERT ON orders BEGIN
+  SELECT CASE WHEN NOT EXISTS (
+    SELECT 1 FROM stores s WHERE s.id=NEW.store_id AND s.village_id=NEW.village_id
+      AND s.status='active' AND s.name=NEW.store_name_snapshot
+      AND ((NEW.fulfillment='pickup' AND s.pickup=1 AND NEW.pickup_instructions_snapshot IS s.pickup_instructions)
+       OR (NEW.fulfillment='delivery' AND EXISTS (
+          SELECT 1 FROM store_delivery_rates d JOIN areas a ON a.id=d.area_id
+          WHERE d.store_id=s.id AND d.area_id=NEW.area_id AND d.active=1 AND a.active=1
+            AND a.name=NEW.area_name_snapshot AND d.effective_fee_idr=NEW.delivery_fee_idr
+       )))
+  ) THEN RAISE(ABORT,'FULFILLMENT_CONFLICT') END;
+END;

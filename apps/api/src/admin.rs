@@ -42,7 +42,7 @@ pub async fn reviews(db: &D1Database, village: &str, target: &str) -> ApiResult<
     result["areas"] = json!(
         rows(
             db,
-            "SELECT a.name,d.fee_idr FROM store_delivery d JOIN areas a ON a.id=d.area_id
+            "SELECT a.name,d.effective_fee_idr fee_idr FROM store_delivery_rates d JOIN areas a ON a.id=d.area_id
       WHERE d.store_id=? AND d.active=1 ORDER BY a.name",
             json!([target])
         )

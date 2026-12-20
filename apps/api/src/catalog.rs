@@ -188,20 +188,12 @@ pub async fn fulfillment(db: &D1Database, village: &str, store_id: &str) -> ApiR
     store["areas"] = json!(
         rows(
             db,
-            "SELECT a.id,a.name,a.latitude,a.longitude,d.road_m,d.travel_min,d.per_km_idr,d.per_min_idr,d.fee_idr FROM store_delivery d JOIN areas a ON a.id=d.area_id
+            "SELECT a.id,a.name,a.latitude,a.longitude,d.road_m,d.travel_min,d.effective_fee_idr fee_idr FROM store_delivery_rates d JOIN areas a ON a.id=d.area_id
         WHERE d.store_id=? AND d.active=1 AND a.active=1 ORDER BY a.name",
             json!([store_id])
         )
         .await?
     );
-    if let Some(areas) = store["areas"].as_array_mut() {
-        for area in areas {
-            area["fee_idr"] = json!(crate::seller::delivery_fee(area));
-            for key in ["per_km_idr", "per_min_idr"] {
-                area.as_object_mut().ok_or(SERVICE)?.remove(key);
-            }
-        }
-    }
     json_ok(store)
 }
 

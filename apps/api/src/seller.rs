@@ -529,15 +529,3 @@ pub async fn summary(req: &Request, db: &D1Database, store: &Value) -> ApiResult
       json!([store["id"],start])).await?.ok_or(SERVICE)?;
     json_ok(sales)
 }
-
-pub fn delivery_fee(service: &Value) -> i64 {
-    let base = service["fee_idr"].as_i64().unwrap_or(0);
-    let Some(meters) = service["road_m"].as_i64() else {
-        return base;
-    };
-    let per_km = service["per_km_idr"].as_i64().unwrap_or(0);
-    let per_minute = service["per_min_idr"].as_i64().unwrap_or(0);
-    let minutes = service["travel_min"].as_i64().unwrap_or(0);
-    let rupiah = base + (meters * per_km + 999) / 1000 + minutes * per_minute;
-    ((rupiah + 499) / 500 * 500).min(pasar_domain::MAX_PRICE)
-}

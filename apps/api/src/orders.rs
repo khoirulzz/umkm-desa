@@ -58,8 +58,8 @@ fn quote_response(env: &Env, buyer: &str, mut quote: Value) -> ApiResult<Value> 
 async fn quote_data(db: &D1Database, village: &str, input: &QuoteRequest) -> ApiResult<Value> {
     let service = one(
         db,
-        "SELECT s.id,s.name,s.pickup_instructions,d.fee_idr,d.road_m,d.travel_min,d.per_km_idr,d.per_min_idr,a.name area_name
-        FROM stores s LEFT JOIN store_delivery d ON d.store_id=s.id AND d.area_id=?3 AND d.active=1
+        "SELECT s.id,s.name,s.pickup_instructions,d.effective_fee_idr fee_idr,a.name area_name
+        FROM stores s LEFT JOIN store_delivery_rates d ON d.store_id=s.id AND d.area_id=?3 AND d.active=1
         LEFT JOIN areas a ON a.id=d.area_id AND a.active=1
         WHERE s.village_id=?1 AND s.id=?2 AND s.status='active'
         AND ((?3 IS NULL AND s.pickup=1) OR (?3 IS NOT NULL AND a.id IS NOT NULL))",
@@ -100,7 +100,7 @@ async fn quote_data(db: &D1Database, village: &str, input: &QuoteRequest) -> Api
         );
         prices.push((unit, line.quantity));
     }
-    let fee = crate::seller::delivery_fee(&service);
+    let fee = service["fee_idr"].as_i64().unwrap_or(0);
     let (subtotal, total) = order_total(prices, fee).ok_or(INVALID)?;
     Ok(
         json!({"items":items,"store_id":input.store_id,"store_name":service["name"],
