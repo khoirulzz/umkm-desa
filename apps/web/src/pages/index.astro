@@ -2,6 +2,7 @@
 import { ArrowRight, BookOpen, CircleQuestionMark, Store as StoreIcon, ShoppingBasket } from '@lucide/astro';
 import type { Category, Product, Store } from '@pasar-desa/api-client';
 import Site from '../layouts/Site.astro';
+import MarketBanner from '../islands/MarketBanner.svelte';
 import Recent from '../islands/Recent.svelte';
 import { env } from 'cloudflare:workers';
 import ProductGrid from '../islands/ProductGrid.svelte';
@@ -17,6 +18,15 @@ if (products.status !== 200 || categories.status !== 200 || stores.status !== 20
 
 const spotlight = products.data?.find(item => item.store_slug === env.FEATURED_STORE_SLUG && item.image && item.stock > 0);
 
+const campaigns = [
+  ['pertanian','Petani lokal','Segar dari kebun','garden'],
+  ['makanan','Kuliner','Dari dapur warga','spice'],
+  ['minuman','Minuman','Teman santai','coffee'],
+];
+const slides = campaigns.flatMap(([slug,label,title,tone]) => {
+  const item = products.data?.find(row => row.category_slug === slug && row.stock > 0 && row.image);
+  return item?.image ? [{label,title,tone,image:item.image,href:'/kategori/'+slug}] : [];
+});
 const schema = {'@context':'https://schema.org','@type':'Organization',name:'Pasar Desa Lambanggelun',url:siteOrigin(Astro.url)};
 ---
 <Site showSearch demo={isDemo()} schema={schema}>
@@ -24,6 +34,7 @@ const schema = {'@context':'https://schema.org','@type':'Organization',name:'Pas
     <nav aria-label="Kategori produk">
       {categories.data?.length ? <CategoryGrid categories={categories.data} /> : <a class="quiet-link" href="/produk">Lihat katalog</a>}
     </nav>
+    {slides.length > 0 && <MarketBanner {slides} client:load />}
     <section aria-labelledby="terbaru">
       <div class="section-heading">
         <h1 id="terbaru">Terbaru dari UMKM</h1>

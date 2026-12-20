@@ -1,10 +1,53 @@
 ---
-import { CookingPot, CupSoda, Wheat, Sprout, Shirt, PanelsTopLeft, LayoutGrid } from '@lucide/astro';
 import type { Category } from '@pasar-desa/api-client';
 const { categories } = Astro.props as { categories:Category[] };
-const icons = { makanan:CookingPot,minuman:CupSoda,sembako:Wheat,pertanian:Sprout,fashion:Shirt,kerajinan:PanelsTopLeft };
 ---
 <ul class="category-grid">
-  {categories.map((category) => { const Icon = icons[category.slug as keyof typeof icons] ?? LayoutGrid;
-    return <li><a class="category-link" href={'/kategori/' + category.slug}><span><Icon size={22} stroke-width={1.85} aria-hidden="true"/></span>{category.name}</a></li>; })}
+  {categories.map(({slug,name}) => <li>
+    <a class="category-link" href={'/kategori/'+slug}>
+      <svg viewBox="0 0 48 48" width="42" height="42" aria-hidden="true" fill="none" stroke-linecap="round" stroke-linejoin="round">
+        <ellipse cx="24" cy="42" rx="15" ry="2.5" fill="#183925" opacity=".09"/>
+        {slug==='makanan' ? <>
+          <path d="M27 20 40 4M31 23 45 10" stroke="#a44c24" stroke-width="3"/>
+          <path d="M7 24a10 10 0 0 1 10-11Q23 3 31 14a10 10 0 0 1 10 10" fill="#ffce56"/>
+          <path d="m12 18 4-2m10-1 4 3m-9-7 2 1" stroke="#fff3b8" stroke-width="3"/>
+          <path d="M17 37h14v5H17z" fill="#a9311f"/>
+          <path d="M4 22Q6 40 24 40T44 22Z" fill="#f45832"/>
+          <path d="M4 22Q6 40 24 40Q11 35 12 22Z" fill="#c93b23"/>
+          <path d="M5 23h38" stroke="#ff9260" stroke-width="5"/>
+          <path d="M29 34q5-1 7-5" stroke="#ffc393" stroke-width="3"/>
+        </> : slug==='minuman' ? <>
+          <path d="m24 19 6-14h8" stroke="#176b66" stroke-width="4"/>
+          <path d="M10 14h28l-4 26q-9 4-20 0Z" fill="#65d4bd"/>
+          <path d="M13 20h22l-3 18q-8 3-16 0Z" fill="#0e9387"/>
+          <path d="M10 14h28" stroke="#197a73" stroke-width="5"/>
+          <path d="m17 21 1 10" stroke="#b1f7e7" stroke-width="3"/>
+          <circle cx="34" cy="24" r="9" fill="#ff9a12"/><circle cx="34" cy="24" r="7" fill="#ffda59"/>
+          <path d="m29 20 10 8m-1-9-8 10" stroke="#fff5bd" stroke-width="2"/>
+        </> : slug==='sembako' ? <>
+          <path d="M14 16V8a5 5 0 0 1 10 0v8m0 0V8a5 5 0 0 1 10 0v8" stroke="#b76a15" stroke-width="3"/>
+          <path d="M7 13h34l3 28H4Z" fill="#ffbc36"/><path d="M7 13h8l-1 28H4Z" fill="#e78b18"/>
+          <path d="M24 35V22m0 5-6-5m6 10-6-5m6 0 6-5m-6 10 6-5m-6-9v3" stroke="#fff6cd" stroke-width="3.2"/>
+        </> : slug==='pertanian' ? <>
+          <path d="M27 18Q19 1 34 3l-1 10Q42 2 46 12q0 7-14 8Z" fill="#148759"/>
+          <path d="M31 16Q33 4 43 4q0 9-12 12Z" fill="#8acb42"/>
+          <path d="M5 42Q1 39 18 15C26 4 43 21 33 28Q12 43 5 42" fill="#ff9627"/>
+          <path d="M5 42q21-14 28-27 7 8 0 13Q12 43 5 42" fill="#ee611d"/>
+          <path d="m18 17 5 4m-12 6 4 3" stroke="#ffe09a" stroke-width="3"/>
+        </> : slug==='fashion' ? <>
+          <path d="M15 7 4 15l5 10 6-3-2 18q11 4 22 0l-2-18 6 3 5-10-11-8Z" fill="#7970de"/>
+          <path d="M16 8q8 17 16 0" fill="#edeaff" stroke="#5142af" stroke-width="3"/>
+          <path d="m14 21-1 19q11 4 22 0l-.4-4Q16 39 14 21" fill="#594abd"/>
+          <path d="M25 23h6v5l-3 2-3-2z" fill="#ccc7ff"/>
+        </> : slug==='kerajinan' ? <>
+          <path d="M12 23Q12-8 30 12m6 11Q36-8 18 12" stroke="#ac5928" stroke-width="3"/>
+          <path d="M5 20h38l-5 21H10Z" fill="#d77a37"/>
+          <path d="M6 20h36M9 28h30m-28 8h26" stroke="#ffbb62" stroke-width="5"/>
+          <path d="m15 23 2 15m7-15v15m9-15-2 15" stroke="#a7512577" stroke-width="3"/>
+          <path d="M24 20Q9 18 12 9q9 0 12 11m0 0Q24 5 36 7q-1 11-12 13" fill="#159974"/>
+        </> : <path d="M6 6h15v15H6zm21 0h15v15H27zM6 27h15v15H6zm21 0h15v15H27z" fill="currentColor"/>}
+      </svg>
+      {name}
+    </a>
+  </li>)}
 </ul>

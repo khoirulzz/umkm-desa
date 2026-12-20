@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="56" height="56" viewBox="0 0 56 56">
+<g fill="none" stroke="#fff" stroke-opacity=".115" stroke-width="1.2">
+<path id="leaf" d="M28 28Q0 28 0 0Q28 0 28 28ZM7 7l9 9"/>
+<use href="#leaf" transform="rotate(90 28 28)"/><use href="#leaf" transform="rotate(180 28 28)"/><use href="#leaf" transform="rotate(270 28 28)"/>
+</g><circle cx="28" cy="28" r="3" fill="#f9ce61" fill-opacity=".24"/></svg>
