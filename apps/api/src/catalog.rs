@@ -188,7 +188,8 @@ pub async fn fulfillment(db: &D1Database, village: &str, store_id: &str) -> ApiR
     store["areas"] = json!(
         rows(
             db,
-            "SELECT a.id,a.name,a.latitude,a.longitude,d.road_m,d.travel_min,d.effective_fee_idr fee_idr FROM store_delivery_rates d JOIN areas a ON a.id=d.area_id
+            "SELECT a.id,a.name,coalesce(a.latitude,parent.latitude) latitude,coalesce(a.longitude,parent.longitude) longitude,d.road_m,d.travel_min,d.effective_fee_idr fee_idr FROM store_delivery_rates d JOIN areas a ON a.id=d.area_id
+        LEFT JOIN areas parent ON parent.id=a.parent_area_id
         WHERE d.store_id=? AND d.active=1 AND a.active=1 ORDER BY a.name",
             json!([store_id])
         )
@@ -205,7 +206,10 @@ pub async fn areas(db: &D1Database, village: &str) -> ApiResult<Response> {
     json_ok(json!(
         rows(
             db,
-            "SELECT id,name,bps_code,latitude,longitude FROM areas WHERE village_id=? AND active=1 ORDER BY name",
+            "SELECT a.id,a.name,a.bps_code,a.kemendagri_code,a.reference_road_m,a.reference_travel_min,
+                    a.latitude,a.longitude,parent.name parent_name
+             FROM areas a LEFT JOIN areas parent ON parent.id=a.parent_area_id
+             WHERE a.village_id=? AND a.active=1 ORDER BY a.name",
             json!([village])
         )
         .await?

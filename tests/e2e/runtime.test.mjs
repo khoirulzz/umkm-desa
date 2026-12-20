@@ -95,6 +95,11 @@ test('Cloudflare Workers, D1 and R2 marketplace flows', {timeout:420_000}, async
     assert.equal(changed.problem.fields.quote.total_idr,9000);
     const allAreas = await api('/catalog/areas');
     assert.equal(allAreas.data.filter(area => area.bps_code).length,15);
+    const hamlets = allAreas.data.filter(area => area.parent_name);
+    assert.equal(hamlets.length,73);
+    assert.equal(hamlets.find(area => area.name==='Lambanggelun · Bojongireng').reference_road_m,3100);
+    assert.equal(hamlets.find(area => area.name==='Lambanggelun · Panumbangan').reference_travel_min,null);
+    assert.equal(hamlets.find(area => area.name==='Lambanggelun · Silereng').reference_road_m,null);
     instance.sql("UPDATE store_delivery SET road_m=4200,travel_min=18,per_km_idr=1000,per_min_idr=100 WHERE area_id='demo-area'");
     const input = {...checkout('demo-var-3'),fulfillment:'delivery',area_id:'demo-area'};
     assert.equal((await submit('/checkout/quote',buyer,input)).data.delivery_fee_idr,9000);

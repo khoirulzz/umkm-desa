@@ -83,7 +83,7 @@ pub async fn save_store(
         return Err(INVALID);
     }
     let area_entries = data["areas"].as_array().ok_or(INVALID)?;
-    if area_entries.len() > 30 || (!pickup && area_entries.is_empty()) {
+    if area_entries.len() > 100 || (!pickup && area_entries.is_empty()) {
         return Err(INVALID);
     }
     let mut areas = HashSet::new();
@@ -168,17 +168,22 @@ pub async fn save_store(
             json!([store_id]),
         )?,
     ];
-    for entry in area_entries {
-        statements.push(stmt(
-            db,
-            "INSERT INTO store_delivery(village_id,store_id,area_id,fee_idr,road_m,travel_min,per_km_idr,per_min_idr)
-            SELECT ?1,?2,id,?4,?5,?6,coalesce(?7,0),coalesce(?8,0) FROM areas WHERE village_id=?1 AND id=?3 AND active=1",
-            json!([village, store_id, entry["area_id"], entry["fee_idr"],entry["road_m"],entry["travel_min"],entry["per_km_idr"],entry["per_min_idr"]]),
-        )?);
-        let area_guard = id()?;
-        statements.push(guard(db, &area_guard)?);
-        statements.push(unguard(db, &area_guard)?);
-    }
+    let area_guard = id()?;
+    statements.push(stmt(
+        db,
+        "INSERT INTO store_delivery(village_id,store_id,area_id,fee_idr,road_m,travel_min,per_km_idr,per_min_idr)
+        SELECT ?1,?2,a.id,j.value->>'fee_idr',j.value->>'road_m',j.value->>'travel_min',
+            coalesce(j.value->>'per_km_idr',0),coalesce(j.value->>'per_min_idr',0)
+        FROM json_each(?3) j JOIN areas a ON a.id=j.value->>'area_id'
+        WHERE a.village_id=?1 AND a.active=1",
+        json!([village, store_id, data["areas"].to_string()]),
+    )?);
+    statements.push(stmt(
+        db,
+        "INSERT INTO write_guards SELECT ?, CASE WHEN changes()=? THEN 1 ELSE 0 END",
+        json!([area_guard, area_entries.len()]),
+    )?);
+    statements.push(unguard(db, &area_guard)?);
     statements.push(unguard(db, &command)?);
     batch(db, statements).await?;
     store_profile(db, village, user).await

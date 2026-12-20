@@ -9,7 +9,7 @@ export interface ApiProblem {
   request_id: string;
 }
 export interface Category { id: string; slug: string; name: string }
-export interface Area { id: string; name: string; fee_idr?: number; latitude?: number | null; longitude?: number | null; bps_code?: string | null; road_m?: number | null; travel_min?: number | null }
+export interface Area { id: string; name: string; fee_idr?: number; latitude?: number | null; longitude?: number | null; bps_code?: string | null; kemendagri_code?: string | null; parent_name?: string | null; reference_road_m?: number | null; reference_travel_min?: number | null; road_m?: number | null; travel_min?: number | null }
 export interface Variant { id: string; label: string; price_idr: number; stock: number; active?: number; version?: number }
 export interface Store {
   id: string;

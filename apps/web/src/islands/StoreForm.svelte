@@ -12,6 +12,7 @@
   let instructions = $state(untrack(() => store?.pickup_instructions ?? ''));
   let village = $state('');
   let fees = $state(untrack(() => areas.map((area) => ({ id:area.id,name:area.name,latitude:area.latitude,longitude:area.longitude,
+    parent:area.parent_name,referenceMeters:area.reference_road_m,referenceMinutes:area.reference_travel_min,
     selected:store?.areas.some((entry) => entry.area_id === area.id) ?? false,
     fee:store?.areas.find((entry) => entry.area_id === area.id)?.fee_idr ?? 0,
     dynamic: Boolean(store?.areas.find((entry) => entry.area_id === area.id)?.road_m),
@@ -19,6 +20,8 @@
     minutes: store?.areas.find((entry) => entry.area_id === area.id)?.travel_min ?? 0,
     perKm: store?.areas.find((entry) => entry.area_id === area.id)?.per_km_idr ?? 0,
     perMinute: store?.areas.find((entry) => entry.area_id === area.id)?.per_min_idr ?? 0 }))));
+  const available = $derived(fees.filter(row => !row.selected));
+  const parentVillages = $derived([...new Set(available.flatMap(row => row.parent ? [row.parent] : []))].sort());
   function estimatedFee(row: typeof fees[number]) {
     if (!row.dynamic) return row.fee;
     const total = row.fee + Math.ceil(Math.round(row.km * 1000) * row.perKm / 1000) + row.minutes * row.perMinute;
@@ -82,7 +85,16 @@
               village = '';
             }}>
               <option value="">Pilih area di Kecamatan Paninggaran</option>
-              {#each fees.filter(row => !row.selected) as row (row.id)}<option value={row.id}>{row.name}</option>{/each}
+              <optgroup label="Desa dan zona lainnya">
+                {#each available.filter(row => !row.parent) as row (row.id)}<option value={row.id}>{row.name}</option>{/each}
+              </optgroup>
+              {#each parentVillages as parent (parent)}
+                <optgroup label={'Dusun / dukuh · '+parent}>
+                  {#each available.filter(row => row.parent === parent) as row (row.id)}
+                    <option value={row.id}>{row.name}</option>
+                  {/each}
+                </optgroup>
+              {/each}
             </select>
           </label>
           {#each fees.filter(row => row.selected) as row (row.id)}
@@ -91,7 +103,18 @@
               <label class="toggle"><input type="checkbox" bind:checked={row.dynamic}/> Hitung dari rute</label>
               <label class="field">{row.dynamic ? 'Biaya dasar (Rp)' : 'Tarif tetap (Rp)'}<input required type="number" min="0" max="1000000000" step="1" bind:value={row.fee} /></label>
               {#if row.dynamic}
-                <p class="muted">Ukur jarak dan waktu satu arah dari toko lewat jalan yang bisa dilalui kurir. Buat area terpisah lewat pengelola untuk dusun yang rutenya berbeda.</p>
+                <p class="muted">Gunakan jarak dan waktu satu arah dari toko lewat jalan yang bisa dilalui kurir.</p>
+                {#if row.referenceMeters != null}
+                  <p class="muted">Referensi dari pusat Lambanggelun · {new Intl.NumberFormat('id-ID').format(row.referenceMeters / 1000)} km{row.referenceMinutes != null ? ' · '+row.referenceMinutes+' menit' : ''}. Sesuaikan dengan lokasi toko dan kondisi jalan.</p>
+                  {#if row.referenceMeters >= 100 && row.referenceMinutes != null}
+                    <button class="button button-secondary" type="button" onclick={() => {
+                      row.km = row.referenceMeters! / 1000;
+                      row.minutes = row.referenceMinutes!;
+                    }}>Isi dari referensi rute</button>
+                  {/if}
+                {:else if row.parent}
+                  <p class="muted">Rute khusus dusun belum tersedia. Isi jarak dan waktu hasil pengecekan.</p>
+                {/if}
                 {#if row.latitude != null && row.longitude != null}
                   <a class="quiet-link" target="_blank" rel="noreferrer" href={'https://www.google.com/maps/dir/?api=1&destination='+row.latitude+','+row.longitude}>Cek rute ke titik referensi desa</a>
                 {/if}
