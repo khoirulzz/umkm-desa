@@ -12,7 +12,7 @@
     busy = true; failed = false; message = '';
     try {
       if (logout) { await request('/auth/session',{method:'DELETE'}); location.assign('/'); }
-      else { await request('/me',{method:'PATCH',body:{display_name:name,phone}}); message = 'Profil disimpan.'; }
+      else { await request('/me',{method:'PATCH',body:{display_name:name,phone}}); window.dispatchEvent(new CustomEvent('profile-saved',{detail:name.trim()})); message = 'Profil disimpan.'; }
     } catch (error) { failed = true; message = errorMessage(error); }
     finally { busy = false; }
   }

@@ -42,7 +42,7 @@ pub async fn reviews(db: &D1Database, village: &str, target: &str) -> ApiResult<
     result["areas"] = json!(
         rows(
             db,
-            "SELECT a.name,d.fee_idr FROM store_delivery d JOIN areas a ON a.id=d.area_id
+            "SELECT a.name,d.effective_fee_idr fee_idr FROM store_delivery_rates d JOIN areas a ON a.id=d.area_id
       WHERE d.store_id=? AND d.active=1 ORDER BY a.name",
             json!([target])
         )
@@ -249,4 +249,73 @@ pub async fn summary(db: &D1Database, village: &str) -> ApiResult<Response> {
       (SELECT count(*) FROM orders WHERE village_id=?1 AND status IN ('pending','accepted','preparing','ready_for_pickup','out_for_delivery')) processing,
       (SELECT coalesce(sum(p.amount_idr),0) FROM orders o JOIN payments p ON p.order_id=o.id WHERE o.village_id=?1 AND p.status='paid') sales_idr",
       json!([village])).await?.ok_or(SERVICE)?)
+}
+
+pub async fn direct_route(
+    req: &mut Request,
+    db: &D1Database,
+    village: &str,
+    user: &User,
+    request_id: &str,
+) -> ApiResult<Response> {
+    let data: Value = body(req).await?;
+    let origin = require_id(text(&data, "origin_id", 1, 80)?)?;
+    let destination = require_id(text(&data, "destination_id", 1, 80)?)?;
+    let remove = data["remove"].as_bool().ok_or(INVALID)?;
+    let previous = data["revision"].as_str().unwrap_or("");
+    if origin == destination || (remove && previous.is_empty()) {
+        return Err(INVALID);
+    }
+    let revision = id()?;
+    let change = if remove {
+        stmt(
+            db,
+            "DELETE FROM direct_routes WHERE village_id=? AND origin_id=? AND destination_id=? AND revision=?",
+            json!([village, origin, destination, previous]),
+        )?
+    } else {
+        let meters = integer(&data, "road_m", 100, 100000)?;
+        let minutes = integer(&data, "travel_min", 1, 360)?;
+        stmt(
+            db,
+            "INSERT INTO direct_routes (village_id,origin_id,destination_id,road_m,travel_min,revision,updated_at)
+             SELECT ?1,src.id,dst.id,?4,?5,?6,?7
+             FROM areas src JOIN areas parent ON parent.id=src.parent_area_id
+             JOIN areas dst ON dst.village_id=src.village_id
+             WHERE src.village_id=?1 AND src.id=?2 AND dst.id=?3 AND src.active=1 AND dst.active=1
+               AND parent.bps_code='3326020013'
+               AND (?8='' OR EXISTS (SELECT 1 FROM direct_routes
+                    WHERE village_id=?1 AND origin_id=?2 AND destination_id=?3 AND revision=?8))
+             ON CONFLICT(village_id,origin_id,destination_id) DO UPDATE SET
+               road_m=excluded.road_m, travel_min=excluded.travel_min,
+               revision=excluded.revision, updated_at=excluded.updated_at
+             WHERE direct_routes.revision=?8",
+            json!([village, origin, destination, meters, minutes, revision, now(), previous]),
+        )?
+    };
+    let action = if remove { "remove" } else { "save" };
+    let pair = format!("{origin}/{destination}");
+    seller::batch(
+        db,
+        vec![
+            change,
+            stmt(
+                db,
+                "INSERT INTO write_guards SELECT ?,changes()",
+                json!([revision]),
+            )?,
+            audit(
+                db,
+                village,
+                &user.id,
+                ("direct_route", &pair),
+                action,
+                request_id,
+                None,
+            )?,
+            stmt(db, "DELETE FROM write_guards WHERE id=?", json!([revision]))?,
+        ],
+    )
+    .await?;
+    json_ok(json!({"revision":revision}))
 }

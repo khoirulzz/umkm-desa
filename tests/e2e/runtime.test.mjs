@@ -42,6 +42,11 @@ test('Cloudflare Workers, D1 and R2 marketplace flows', {timeout:420_000}, async
     assert.match(await (await fetch(base+'/sitemap.xml')).text(),/\/produk\/keripik-singkong/);
     assert.equal((await fetch(base+'/akun/pesanan',{redirect:'manual'})).status,302);
     }
+    const first = await api('/catalog/products?sort=discovery&limit=2');
+    assert.deepEqual(first.data.map(item => item.slug), ['keripik-singkong','beras-lokal']);
+    const rest = await api('/catalog/products?sort=discovery&limit=2&cursor='+first.page.next_cursor);
+    assert.deepEqual(rest.data.map(item => item.slug), ['kopi-bubuk-desa','pisang-kepok']);
+    assert.equal(rest.page.next_cursor,null);
     const search = await api('/catalog/products?q=keripik');
     assert.deepEqual(search.data.map((row) => row.slug),['keripik-singkong']);
     const sorted = await api('/catalog/products?limit=1&sort=price_asc');
@@ -88,11 +93,23 @@ test('Cloudflare Workers, D1 and R2 marketplace flows', {timeout:420_000}, async
     const changed = await submit('/orders',buyer,stale,randomUUID());
     assert.equal(changed.status,409);
     assert.equal(changed.problem.fields.quote.total_idr,9000);
+    const allAreas = await api('/catalog/areas');
+    assert.equal(allAreas.data.filter(area => area.bps_code).length,15);
+    const hamlets = allAreas.data.filter(area => area.parent_name);
+    assert.equal(hamlets.length,73);
+    assert.equal(hamlets.find(area => area.name==='Lambanggelun · Bojongireng').reference_road_m,3100);
+    assert.equal(hamlets.find(area => area.name==='Lambanggelun · Panumbangan').reference_travel_min,null);
+    assert.equal(hamlets.find(area => area.name==='Lambanggelun · Silereng').reference_road_m,null);
+    instance.sql("UPDATE store_delivery SET road_m=4200,travel_min=18,per_km_idr=1000,per_min_idr=100 WHERE area_id='demo-area'");
     const input = {...checkout('demo-var-3'),fulfillment:'delivery',area_id:'demo-area'};
+    assert.equal((await submit('/checkout/quote',buyer,input)).data.delivery_fee_idr,9000);
     const quoted = await getQuote(buyer,input);
-    const created = await submit('/orders',buyer,{...quoted,recipient:{...recipient,address:'Alamat uji dan patokan'}},randomUUID());
+    const created = await submit('/orders',buyer,{...quoted,recipient:{...recipient,address:'Alamat uji dan patokan',pin:{latitude:-7.12,longitude:109.563}}},randomUUID());
     assert.equal(created.status,201,JSON.stringify(created));
-    assert.equal(created.data.total_idr,18000);
+    assert.equal(created.data.total_idr,24000);
+    assert.equal(created.data.delivery_latitude,-7.12);
+    assert.equal(created.data.delivery_longitude,109.563);
+    instance.sql("UPDATE store_delivery SET road_m=NULL,travel_min=NULL,per_km_idr=0,per_min_idr=0 WHERE area_id='demo-area'");
     const path = '/seller/orders/'+created.data.id+'/transition';
     let version = created.data.version;
     for (const action of ['accept','prepare','dispatch','complete']) {
@@ -104,15 +121,48 @@ test('Cloudflare Workers, D1 and R2 marketplace flows', {timeout:420_000}, async
     assert.ok((await api('/seller/summary',{user:seller})).data.sales_idr>=18000);
   });
 
+  await test.test('directional routes, admin access and stale updates', async () => {
+    const path = '/admin/direct-routes';
+    const route = {origin_id:'dusun-lambanggelun-bojongireng',destination_id:'dusun-lambanggelun-sasak',
+      road_m:2300,travel_min:6,remove:false};
+    assert.equal((await submit(path,seller,route)).status,403);
+    assert.equal((await submit(path,admin,{...route,destination_id:route.origin_id})).status,422);
+    const created = await submit(path,admin,route);
+    assert.equal(created.status,200,JSON.stringify(created));
+    const areas = (await api('/catalog/areas')).data;
+    assert.equal(areas.find(a => a.id===route.origin_id).direct_routes[0].road_m,2300);
+    assert.deepEqual(areas.find(a => a.id===route.destination_id).direct_routes,[]);
+    const updated = await submit(path,admin,{...route,revision:created.data.revision,road_m:2500});
+    assert.equal(updated.status,200);
+    assert.equal((await submit(path,admin,{...route,revision:created.data.revision,remove:true})).status,409);
+    assert.equal((await submit(path,admin,{...route,revision:updated.data.revision,remove:true})).status,200);
+  });
+
   await test.test('onboarding, moderation, media sanitation and inventory', async () => {
     const applicant = 'test-applicant';
-    const applied = await submit('/stores/applications',applicant,{name:'Warung Uji',description:'Deskripsi usaha pengujian.',
-      public_location:'Lambanggelun',pickup:true,pickup_instructions:'Ambil setelah toko menerima pesanan',areas:[]});
+    const route = {
+      area_id:'dusun-lambanggelun-sasak', fee_idr:2000, per_km_idr:1000, per_min_idr:100,
+      via_center:true, road_m:5400, travel_min:13,
+    };
+    const application = {
+      name:'Warung Uji', description:'Deskripsi usaha pengujian.', public_location:'Lambanggelun',
+      pickup:true, pickup_instructions:'Ambil setelah toko menerima pesanan',
+      origin_area_id:'dusun-lambanggelun-bojongireng', areas:[route],
+    };
+    const wrongOrigin = await submit('/stores/applications',applicant,{...application,origin_area_id:'bps-3326020014'});
+    assert.equal(wrongOrigin.status,422);
+    const mismatch = await submit('/stores/applications',applicant,{...application,areas:[{...route,road_m:100}]});
+    assert.equal(mismatch.status,409);
+    const applied = await submit('/stores/applications',applicant,application);
+    assert.equal(applied.data.origin_area_id,application.origin_area_id);
+    assert.equal(applied.data.areas[0].via_center,1);
     assert.equal(applied.data.status,'pending',JSON.stringify(applied));
     assert.equal((await api('/catalog/stores/'+applied.data.slug)).status,404);
     const approved = await submit('/admin/stores/'+applied.data.id+'/decision',admin,{action:'approve',version:applied.data.version});
     assert.equal(approved.data.status,'active');
     assert.equal((await api('/catalog/stores/'+applied.data.slug)).status,200);
+    const service = await api('/catalog/fulfillment/'+applied.data.id);
+    assert.equal(service.data.areas[0].fee_idr,9000);
     const image = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGNQiXYGAAFpAMMbNxCuAAAAAElFTkSuQmCC','base64');
     assert.equal((await submit('/seller/media',applicant,Buffer.from('<svg></svg>'))).status,422);
     const media = await submit('/seller/media',applicant,image);
@@ -153,6 +203,8 @@ test('Cloudflare Workers, D1 and R2 marketplace flows', {timeout:420_000}, async
     assert.equal(illegal.problem.code,'INVALID_TRANSITION');
     const notice = (await api('/notifications',{user:seller})).data.find((row) => row.resource_id===order.id && row.kind==='order_new');
     assert.ok(notice);
+    assert.equal(typeof notice.product_name,'string');
+    assert.ok(!('image_key' in notice));
     const unread = (await api('/notifications/unread',{user:seller})).data.unread;
     const firstNoticePage = await api('/notifications?limit=1',{user:seller});
     assert.equal(firstNoticePage.status,200);

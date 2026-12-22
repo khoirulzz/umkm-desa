@@ -70,7 +70,9 @@ pub async fn products(
 ) -> ApiResult<Response> {
     let sort = query(req, "sort")?;
     let (sort_expr, order, cmp, default) = match sort.as_deref() {
-        None | Some("latest") => ("p.created_at", "DESC", "<", 9_000_000_000_000_000_i64),
+        None | Some("latest" | "discovery") => {
+            ("p.created_at", "DESC", "<", 9_000_000_000_000_000_i64)
+        }
         Some("price_asc") => ("min(v.price_idr)", "ASC", ">", 0),
         Some("price_desc") => ("min(v.price_idr)", "DESC", "<", 9_000_000_000_000_000_i64),
         _ => return Err(INVALID),
@@ -78,11 +80,20 @@ pub async fn products(
     let (key, cursor, limit) = cursor(req, default)?;
     let category = query(req, "category")?;
     let store = store_slug.map(str::to_owned).or(query(req, "store")?);
-    let sql = format!("{} AND (?2 IS NULL OR (c.slug=?2 AND c.active=1)) AND (?3 IS NULL OR s.slug=?3)
+    let sql = if sort.as_deref() == Some("discovery") {
+        let ranked = include_str!("discovery.sql");
+        format!(
+            "{ranked} {PRODUCT} AND p.id IN (SELECT id FROM batch) GROUP BY p.id
+             ORDER BY (SELECT sold_out FROM batch WHERE id=p.id),
+                      (SELECT turn FROM batch WHERE id=p.id), p.created_at DESC, p.id DESC"
+        )
+    } else {
+        format!("{} AND (?2 IS NULL OR (c.slug=?2 AND c.active=1)) AND (?3 IS NULL OR s.slug=?3)
        AND (?4 IS NULL OR p.name LIKE ?4 ESCAPE '\\' OR s.name LIKE ?4 ESCAPE '\\' OR c.name LIKE ?4 ESCAPE '\\')
        GROUP BY p.id HAVING ({sort_expr},p.id) {cmp} (?5,?6)
        ORDER BY {sort_expr} {order},p.id {order} LIMIT ?7",
-        PRODUCT.replace("p.created_at sort_key",&format!("{sort_expr} sort_key")));
+        PRODUCT.replace("p.created_at sort_key",&format!("{sort_expr} sort_key")))
+    };
     let result = rows(
         db,
         &sql,
@@ -177,7 +188,8 @@ pub async fn fulfillment(db: &D1Database, village: &str, store_id: &str) -> ApiR
     store["areas"] = json!(
         rows(
             db,
-            "SELECT a.id,a.name,d.fee_idr FROM store_delivery d JOIN areas a ON a.id=d.area_id
+            "SELECT a.id,a.name,d.via_center,coalesce(a.latitude,parent.latitude) latitude,coalesce(a.longitude,parent.longitude) longitude,d.road_m,d.travel_min,d.effective_fee_idr fee_idr FROM store_delivery_rates d JOIN areas a ON a.id=d.area_id
+        LEFT JOIN areas parent ON parent.id=a.parent_area_id
         WHERE d.store_id=? AND d.active=1 AND a.active=1 ORDER BY a.name",
             json!([store_id])
         )
@@ -191,14 +203,24 @@ pub async fn categories(db: &D1Database, village: &str) -> ApiResult<Response> {
 }
 
 pub async fn areas(db: &D1Database, village: &str) -> ApiResult<Response> {
-    json_ok(json!(
-        rows(
-            db,
-            "SELECT id,name FROM areas WHERE village_id=? AND active=1 ORDER BY name",
-            json!([village])
-        )
-        .await?
-    ))
+    let mut areas = rows(
+        db,
+        "SELECT a.id,a.name,a.bps_code,a.kemendagri_code,a.reference_road_m,a.reference_travel_min,
+                a.latitude,a.longitude,parent.name parent_name,parent.bps_code parent_bps_code,
+                (SELECT json_group_array(json_object('destination_id',r.destination_id,
+                    'road_m',r.road_m,'travel_min',r.travel_min,'revision',r.revision,'updated_at',r.updated_at))
+                 FROM direct_routes r JOIN areas dst ON dst.id=r.destination_id AND dst.active=1
+                 WHERE r.village_id=a.village_id AND r.origin_id=a.id) AS direct_routes
+         FROM areas a LEFT JOIN areas parent ON parent.id=a.parent_area_id
+         WHERE a.village_id=? AND a.active=1 ORDER BY a.name",
+        json!([village]),
+    )
+    .await?;
+    for area in &mut areas {
+        let routes = area["direct_routes"].as_str().ok_or(SERVICE)?;
+        area["direct_routes"] = serde_json::from_str(routes).map_err(|_| SERVICE)?;
+    }
+    json_ok(json!(areas))
 }
 
 pub async fn sitemap(req: &Request, db: &D1Database, village: &str) -> ApiResult<Response> {

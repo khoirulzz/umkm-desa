@@ -11,7 +11,7 @@ if (config.status !== 200) Astro.response.status = 503;
 <Site title="Masuk" privatePage compact demo={isDemo()}>
   <div class="container-page py-6 md:py-10">
     <section class="panel mx-auto max-w-lg">
-      <h1>Masuk ke Pasar Desa</h1>
+      <img src="/favicon.svg" width="60" height="60" alt="" class="mb-4"/><h1>Masuk ke Pasar Desa</h1>
       <p class="muted mt-2">Masuk agar pesananmu bisa dilacak.</p>
       {config.data?.identity
         ? <Login config={config.data.identity} next={redirect} returnPath={loginUrl(redirect)} client:load />

@@ -9,6 +9,7 @@ fn valid_notice_id(value: &str) -> bool {
 
 pub async fn notifications(
     req: &Request,
+    env: &Env,
     db: &D1Database,
     village: &str,
     user: &User,
@@ -16,16 +17,24 @@ pub async fn notifications(
     let (key, id, limit) = cursor_with_id(req, 9_000_000_000_000_000, valid_notice_id)?;
     let result = rows(
         db,
-        "SELECT id,kind,resource_id,read_at,created_at,created_at sort_key
-        FROM notifications WHERE village_id=?1 AND user_id=?2 AND (created_at,id)<(?3,?4)
-        ORDER BY created_at DESC,id DESC LIMIT ?5",
+        &format!("SELECT n.id,n.kind,n.resource_id,n.read_at,n.created_at,n.created_at sort_key,
+            o.store_name_snapshot, {} FROM notifications n
+            LEFT JOIN orders o ON n.kind GLOB 'order_*' AND o.id=n.resource_id AND o.village_id=n.village_id
+              AND (o.buyer_id=n.user_id OR EXISTS(SELECT 1 FROM stores s WHERE s.id=o.store_id AND s.owner_id=n.user_id))
+            WHERE n.village_id=?1 AND n.user_id=?2 AND (n.created_at,n.id)<(?3,?4)
+            ORDER BY n.created_at DESC,n.id DESC LIMIT ?5",crate::orders::SUMMARY),
         json!([village, user.id, key, id, limit + 1]),
     )
     .await?;
     list(
         result
             .into_iter()
-            .map(|row| with_iso(row, &["read_at", "created_at"]))
+            .map(|row| {
+                with_iso(
+                    crate::orders::thumbnail(env, row),
+                    &["read_at", "created_at"],
+                )
+            })
             .collect(),
         limit,
     )

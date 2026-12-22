@@ -1,5 +1,6 @@
 ---
-import type { User } from '@pasar-desa/api-client';
+import DirectRoutes from '../../islands/DirectRoutes.svelte';
+import type { Area, User } from '@pasar-desa/api-client';
 import Workspace from '../../layouts/Workspace.astro';
 import Status from '../../components/Status.astro';
 import AdminActions from '../../islands/AdminActions.svelte';
@@ -20,11 +21,12 @@ type Row = {id:string;name?:string;description?:string;status?:string;version?:n
 type Review = { name:string;description:string;public_location:string;pickup:number;pickup_instructions:string|null;
   areas:{name:string;fee_idr:number}[];reviews:{decision:string;reason:string|null;created_at:string}[]};
 const selected = Astro.url.searchParams.get('toko');
-const [list,summary,review,analytics] = await Promise.all([
+const [list,summary,review,analytics,areas] = await Promise.all([
   route && section && user.data?.admin ? load<Row[]>(Astro.request,'/admin/'+route[1]+Astro.url.search,true) : null,
   section === '' && user.data?.admin ? load<Record<string,number>>(Astro.request,'/admin/summary',true) : null,
   selected && ['toko','verifikasi'].includes(section) && user.data?.admin ? load<Review>(Astro.request,'/admin/store-applications/'+encodeURIComponent(selected),true) : null,
   section === '' && user.data?.admin ? load<{event:string;count:number}[]>(Astro.request,'/admin/analytics',true) : null,
+  section === 'wilayah' && user.data?.admin ? load<Area[]>(Astro.request,'/catalog/areas') : null,
 ]);
 const status = user.status !== 200 ? user.status : !user.data?.admin ? 403 : !route ? 404 : list?.status ?? summary?.status ?? 200;
 if (status !== 200) Astro.response.status = status;
@@ -36,13 +38,14 @@ const targetLabels = {store:'Toko',product:'Produk',order:'Pesanan',general:'Umu
 ---
 <Workspace title={route?.[0] ?? 'Pengelola'} area="admin">
   {status !== 200 ? <Status status={status} /> : summary?.data ? <div class="stack">
-    <div class="panel"><h2>{summary.data.pending} pengajuan menunggu verifikasi</h2><a class="button mt-3" href="/admin/verifikasi">Tinjau pengajuan</a></div>
+    <div class="panel dashboard-lead"><h2>{summary.data.pending} pengajuan menunggu verifikasi</h2><a class="button mt-3" href="/admin/verifikasi">Tinjau pengajuan</a></div>
     <div class="stats-grid">{[['Toko aktif',summary.data.stores],['Produk aktif',summary.data.products],['Laporan terbuka',summary.data.reports],['Pesanan berjalan',summary.data.processing],['Omzet tunai',money(summary.data.sales_idr)]].map(([label,value]) => <p class="panel"><strong class="price block text-xl">{value}</strong><span class="muted">{label}</span></p>)}</div>
     {Boolean(analytics?.data?.length) && <section class="panel">
       <h2>Aktivitas 30 hari</h2>
       {analytics?.data?.map((row) => <p class="list-row"><span>{eventLabels[row.event]}</span><strong>{row.count}</strong></p>)}
     </section>}
   </div> : <div class="stack">
+    {areas && (areas.data ? <DirectRoutes areas={areas.data} client:load /> : <Status status={areas.status} />)}
     {['kategori','wilayah'].includes(section) && <section class="panel"><h2 class="mb-3">{section==='kategori' ? 'Tambah kategori' : 'Tambah wilayah'}</h2><AdminActions section={section} client:load /></section>}
     {review?.data && <section class="panel stack">
       <div><h2>{review.data.name}</h2><p class="muted mt-1">{review.data.public_location}</p><p class="mt-2">{review.data.description}</p></div>

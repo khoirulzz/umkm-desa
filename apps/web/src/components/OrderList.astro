@@ -1,29 +1,39 @@
 ---
+import { Store, Package, ChevronRight, ReceiptText } from '@lucide/astro';
 import type { OrderSummary } from '@pasar-desa/api-client';
 import { dateTime, money, orderStatus } from '../lib/browser';
 const { orders, cursor, seller = false } = Astro.props as {orders:OrderSummary[];cursor?:string | null;seller?:boolean};
 const scope = seller ? '/jual/pesanan' : '/akun/pesanan';
 const filters = seller ? [['','Semua'],['pending','Baru'],['active','Berjalan'],['completed','Selesai'],['closed','Lainnya']]
-  : [['','Semua'],['active','Berjalan'],['completed','Selesai'],['closed','Dibatalkan']];
+  : [['','Semua'],['active','Berjalan'],['completed','Selesai'],['closed','Dibatalkan'],['pending','Menunggu'],['accepted','Diterima'],['preparing','Disiapkan'],['ready_for_pickup','Siap diambil'],['out_for_delivery','Diantar']];
 const next = new URL(Astro.url);
 if (cursor) next.searchParams.set('cursor',cursor);
 const current = Astro.url.searchParams.get('status') ?? '';
 ---
-<div class="stack">
-  <nav class="form-actions" aria-label="Filter pesanan">
-    {filters.map(([id,label]) => <a href={scope+(id ? '?status='+id : '')} class:list={['button', current!==id && 'button-secondary']} aria-current={current===id ? 'page' : undefined}>{label}</a>)}
+<div class="order-stream">
+  <nav class="status-tabs" aria-label="Filter pesanan">
+    {filters.map(([id,label]) => <a href={scope+(id ? '?status='+id : '')} aria-current={current===id ? 'page' : undefined}>{label}</a>)}
   </nav>
-  {orders.length ? <div class="panel">
-    {orders.map((order) => <article class="list-row">
-      <div class="min-w-0"><h2 class="text-base!">{seller ? order.item_count+' jenis barang' : order.store_name_snapshot}</h2>
-        <p class="muted text-wrap">{order.order_number} · {dateTime(order.created_at)}</p>
-        <p class="chip mt-1">{orderStatus[order.status]}</p>
+  {orders.length ? orders.map(order => <article class="order-entry">
+    <a href={scope+'/'+order.id}>
+      <div class="group-top"><h2><Store size={17}/>{seller ? order.order_number : order.store_name_snapshot}</h2><span>{orderStatus[order.status]}</span></div>
+      <div class="order-item">
+        {order.image ? <img width="68" height="68" alt="" src={order.image}/> : <span class="stamp"><Package/></span>}
+        <div><strong>{order.product_name || order.order_number}</strong>
+          <p>{order.item_count} jenis barang · {dateTime(order.created_at)}</p>
+          <strong class="price">{money(order.total_idr)}</strong>
+        </div>
+        <ChevronRight size={17}/>
       </div>
-      <div><p class="price">{money(order.total_idr)}</p><a class="quiet-link" href={scope+'/'+order.id}>Lihat pesanan</a></div>
-    </article>)}
-  </div> : <p class="panel">Belum ada pesanan.</p>}
+    </a>
+  </article>) : <div class="empty-line"><ReceiptText size={34}/>Belum ada pesanan.{!seller && <a class="quiet-link" href="/produk">Jelajahi produk</a>}</div>}
   {(cursor || Astro.url.searchParams.has('cursor')) && <nav class="form-actions" aria-label="Halaman pesanan">
     {Astro.url.searchParams.has('cursor') && <a class="button button-secondary" href={scope+(current ? '?status='+current : '')}>Halaman awal</a>}
     {cursor && <a class="button button-secondary" href={next.pathname+next.search}>Berikutnya</a>}
   </nav>}
 </div>
+
+<script>
+  const activeTab = document.querySelector<HTMLElement>('.status-tabs [aria-current]');
+  if (activeTab?.parentElement) activeTab.parentElement.scrollLeft = Math.max(0, activeTab.offsetLeft - 80);
+</script>

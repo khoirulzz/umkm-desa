@@ -58,8 +58,8 @@ fn quote_response(env: &Env, buyer: &str, mut quote: Value) -> ApiResult<Value> 
 async fn quote_data(db: &D1Database, village: &str, input: &QuoteRequest) -> ApiResult<Value> {
     let service = one(
         db,
-        "SELECT s.id,s.name,s.pickup_instructions,d.fee_idr,a.name area_name
-        FROM stores s LEFT JOIN store_delivery d ON d.store_id=s.id AND d.area_id=?3 AND d.active=1
+        "SELECT s.id,s.name,s.pickup_instructions,d.effective_fee_idr fee_idr,a.name area_name
+        FROM stores s LEFT JOIN store_delivery_rates d ON d.store_id=s.id AND d.area_id=?3 AND d.active=1
         LEFT JOIN areas a ON a.id=d.area_id AND a.active=1
         WHERE s.village_id=?1 AND s.id=?2 AND s.status='active'
         AND ((?3 IS NULL AND s.pickup=1) OR (?3 IS NOT NULL AND a.id IS NOT NULL))",
@@ -180,6 +180,7 @@ pub async fn create(
         .map(str::to_owned);
     if input.fulfillment == "pickup" {
         recipient.address = None;
+        recipient.pin = None;
     }
     if !(2..=100).contains(&recipient.name.chars().count())
         || recipient.name.chars().any(char::is_control)
@@ -190,6 +191,11 @@ pub async fn create(
                     || address.chars().any(|c| c.is_control() && c != '\n')
             }))
     {
+        return Err(INVALID);
+    }
+    if recipient.pin.as_ref().is_some_and(|pin| {
+        !(-90.0..=90.0).contains(&pin.latitude) || !(-180.0..=180.0).contains(&pin.longitude)
+    }) {
         return Err(INVALID);
     }
     let fingerprint =
@@ -229,11 +235,11 @@ pub async fn create(
         stmt(db,"INSERT INTO idempotency_keys VALUES (?,'checkout',?,?,?,?)",json!([user.id,key,fingerprint,order_id,time+604_800_000]))?,
         stmt(db,"INSERT INTO orders(id,village_id,store_id,buyer_id,order_number,status,fulfillment,
           subtotal_idr,delivery_fee_idr,total_idr,expected_items,recipient_name,recipient_phone,address_snapshot,area_id,area_name_snapshot,
-          store_name_snapshot,pickup_instructions_snapshot,confirm_by,transition_request_id,updated_at,created_at)
-          VALUES (?,?,?,?,?,'pending',?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+          store_name_snapshot,pickup_instructions_snapshot,confirm_by,transition_request_id,updated_at,created_at,delivery_latitude,delivery_longitude)
+          VALUES (?,?,?,?,?,'pending',?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
           json!([order_id,village,input.store_id,user.id,number,input.fulfillment,quote["subtotal_idr"],quote["delivery_fee_idr"],
             quote["total_idr"],items.len(),recipient.name,recipient.phone,recipient.address,input.area_id,quote["area_name"],
-            quote["store_name"],quote["pickup_instructions"],time+minutes*60000,request_id,time,time]))?,
+            quote["store_name"],quote["pickup_instructions"],time+minutes*60000,request_id,time,time,recipient.pin.as_ref().map(|p| p.latitude),recipient.pin.as_ref().map(|p| p.longitude)]))?,
     ];
     for item in items {
         statements.push(stmt(
@@ -296,8 +302,30 @@ fn order_dates(row: Value) -> Value {
     with_iso(row, &["created_at", "updated_at", "confirm_by", "paid_at"])
 }
 
+// Use the first purchased line for both the history and the inbox.
+pub(crate) const SUMMARY: &str = "
+    (SELECT oi.product_name_snapshot FROM order_items oi WHERE oi.order_id=o.id ORDER BY oi.id LIMIT 1) product_name,
+    (SELECT m.object_key FROM product_variants v
+       JOIN products pr ON pr.id=v.product_id AND pr.status='published' AND pr.store_id=o.store_id
+       JOIN stores st ON st.id=pr.store_id AND st.status='active'
+       JOIN product_images pi ON pi.product_id=pr.id
+       JOIN media_objects m ON m.id=pi.media_id AND m.state='published'
+       WHERE v.id=(SELECT oi.variant_id FROM order_items oi WHERE oi.order_id=o.id ORDER BY oi.id LIMIT 1)
+       ORDER BY pi.position LIMIT 1) image_key";
+
+pub(crate) fn thumbnail(env: &Env, mut row: Value) -> Value {
+    if let Some(fields) = row.as_object_mut() {
+        let image = fields
+            .remove("image_key")
+            .and_then(|key| crate::catalog::media_url(env, key.as_str()?));
+        fields.insert("image".into(), json!(image));
+    }
+    row
+}
+
 pub async fn history(
     req: &Request,
+    env: &Env,
     db: &D1Database,
     village: &str,
     user: &User,
@@ -330,7 +358,7 @@ pub async fn history(
     let sql = format!(
         "SELECT o.id,o.order_number,o.status,o.fulfillment,o.store_name_snapshot,o.total_idr,
         o.created_at,o.confirm_by,o.created_at sort_key,p.status payment_status,
-        (SELECT count(*) FROM order_items WHERE order_id=o.id) item_count
+        (SELECT count(*) FROM order_items WHERE order_id=o.id) item_count, {SUMMARY}
         FROM orders o JOIN stores s ON s.id=o.store_id JOIN payments p ON p.order_id=o.id
         WHERE o.village_id=?1 AND {} AND (o.created_at,o.id)<(?3,?4)
         AND (?5 IS NULL OR o.status IN (SELECT value FROM json_each(?5)))
@@ -346,7 +374,7 @@ pub async fn history(
         )
         .await?
         .into_iter()
-        .map(order_dates)
+        .map(|row| order_dates(thumbnail(env, row)))
         .collect(),
         limit,
     )

@@ -6,7 +6,13 @@
   import { money } from '../lib/browser';
   let { item, canonical, children }: { item:ProductDetail;canonical:string;children?:Snippet } = $props();
   let ready = $state(false);
-  onMount(() => { ready = true; });
+  onMount(() => {
+    ready = true;
+    try {
+      const recent: string[] = JSON.parse(sessionStorage.getItem('pasar.recent') ?? '[]');
+      sessionStorage.setItem('pasar.recent',JSON.stringify([...new Set([item.slug,...recent])].slice(0,4)));
+    } catch { /* Shopping still works without session storage. */ }
+  });
   let selected = $state('');
   const variant = $derived(item.variants.find((option) => option.id === selected) ?? item.variants.find((option) => option.stock > 0) ?? item.variants[0]);
   let quantity = $state(1);
@@ -34,7 +40,7 @@
     } catch { message = 'Keranjang belum bisa disimpan di perangkat ini.'; }
   }
 </script>
-<div class="grid min-w-0 gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:gap-10">
+<div class="purchase grid min-w-0 gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:gap-10">
   <div class="min-w-0">
     <div class="product-photo rounded-xl border border-border">
       {#if item.images[photo]}
@@ -53,7 +59,7 @@
       </div>
     {/if}
   </div>
-  <div class="stack content-start">
+  <div class="purchase-info stack content-start">
     <div>
       <div class="flex items-start justify-between gap-2"><h1 class="text-wrap">{item.name}</h1><button class="icon-button shrink-0" type="button" aria-label="Bagikan produk" disabled={!ready} onclick={share}><Share2 size={20} aria-hidden="true" /></button></div>
       <p class="price mt-2 text-[28px] md:text-[32px]">{money(variant?.price_idr ?? item.price_idr)}</p>

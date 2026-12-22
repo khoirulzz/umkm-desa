@@ -41,7 +41,7 @@
   }
 </script>
 <div class="stack">
-  <section class="panel">
+  <section class="panel order-head">
     <p class="chip">{orderStatus[order.status]}</p>
     <h2 class="mt-2">{order.store_name_snapshot}</h2>
     <p class="muted">{dateTime(order.created_at)}</p>
@@ -65,12 +65,15 @@
     </section>
     <section class="panel"><h2>{order.fulfillment === 'pickup' ? 'Ambil sendiri' : 'Antar ke rumah'}</h2>
       <p class="mt-2">{order.recipient_name} · {order.recipient_phone}</p>
+      {#if order.delivery_latitude != null && order.delivery_longitude != null}
+        <a class="quiet-link" target="_blank" rel="noreferrer" href={'https://www.google.com/maps?q='+order.delivery_latitude+','+order.delivery_longitude}>Buka titik pengantaran di peta</a>
+      {/if}
       {#if order.address_snapshot}<p class="text-wrap whitespace-pre-line text-sm">{order.address_snapshot}</p>{/if}
       {#if order.area_name_snapshot}<p class="muted">{order.area_name_snapshot}</p>{/if}
       {#if order.pickup_instructions_snapshot}<p class="muted">{order.pickup_instructions_snapshot}</p>{/if}
     </section>
   </div>
-  <section class="panel"><h2>Riwayat status</h2><ol>
+  <section class="panel"><h2>Riwayat status</h2><ol class="timeline">
     {#each order.events as event,index (index)}
       <li class="list-row"><div class="flex items-start gap-2"><Check size={17} class="mt-1 text-primary" aria-hidden="true" /><div><strong>{orderStatus[event.to_status]}</strong>{#if event.reason}<p class="muted">{event.reason}</p>{/if}</div></div><time class="muted" datetime={event.created_at}>{dateTime(event.created_at)}</time></li>
     {/each}

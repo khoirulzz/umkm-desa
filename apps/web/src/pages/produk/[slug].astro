@@ -1,6 +1,7 @@
 ---
 import { BadgeCheck, Store as StoreIcon, Truck } from '@lucide/astro';
-import type { ProductDetail } from '@pasar-desa/api-client';
+import ProductGrid from "../../islands/ProductGrid.svelte";
+import type { ProductDetail, Product } from '@pasar-desa/api-client';
 import Site from '../../layouts/Site.astro';
 import Status from '../../components/Status.astro';
 import Buy from '../../islands/Buy.svelte';
@@ -8,6 +9,12 @@ import { load, isDemo, siteOrigin } from '../../lib/server';
 const result = await load<ProductDetail>(Astro.request,'/catalog/products/'+encodeURIComponent(Astro.params.slug ?? ''));
 const item = result.data;
 if (!item) Astro.response.status = result.status;
+const [shop, category] = item ? await Promise.all([
+  load<Product[]>(Astro.request,'/catalog/products?limit=5&store='+encodeURIComponent(item.store_slug)),
+  load<Product[]>(Astro.request,'/catalog/products?limit=6&category='+encodeURIComponent(item.category_slug)),
+]) : [];
+const others = shop?.data?.filter(product => product.id !== item?.id).slice(0,4);
+const similar = category?.data?.filter(product => product.store_slug !== item?.store_slug).slice(0,4);
 const absolute = (path: string) => new URL(path,siteOrigin(Astro.url)).href;
 const canonical = absolute(Astro.url.pathname);
 const schema = item ? [
@@ -23,7 +30,7 @@ const schema = item ? [
 ] : undefined;
 ---
 <Site title={item?.name ?? 'Produk tidak tersedia'} description={item?.description.slice(0,170)} image={item?.image} schema={schema} index={Boolean(item)} demo={isDemo()} compact>
-  {!item ? <Status status={result.status} /> : <div class="container-page py-5 md:py-8">
+  {!item ? <Status status={result.status} /> : <div class="container-page item-page py-5 md:py-8">
     <nav class="crumbs" aria-label="Jejak halaman"><a href="/">Beranda</a><span aria-hidden="true">/</span><a href={'/kategori/'+item.category_slug}>{item.category_name}</a><span aria-hidden="true">/</span><span aria-current="page">{item.name}</span></nav>
     <Buy item={item} canonical={canonical} client:load>
       <section class="panel">
@@ -38,5 +45,13 @@ const schema = item ? [
       <section><h2 class="mb-2">Deskripsi</h2><p class="text-wrap whitespace-pre-line leading-relaxed">{item.description}</p></section>
       <a class="quiet-link" href={'/bantuan?jenis=product&target='+encodeURIComponent(item.id)}>Laporkan produk</a>
     </Buy>
+    {others?.length ? <section class="mt-8">
+      <div class="section-heading"><h2>Lainnya dari {item.store_name}</h2><a class="quiet-link" href={'/toko/'+item.store_slug}>Lihat toko</a></div>
+      <ProductGrid items={others} client:visible />
+    </section> : null}
+    {similar?.length ? <section class="mt-8">
+      <div class="section-heading"><h2>Produk serupa</h2><a class="quiet-link" href={'/kategori/'+item.category_slug}>Lihat kategori</a></div>
+      <ProductGrid items={similar} client:visible />
+    </section> : null}
   </div>}
 </Site>

@@ -5,7 +5,7 @@ use std::collections::HashSet;
 use worker::*;
 
 pub async fn own_store(db: &D1Database, village: &str, user: &User) -> ApiResult<Option<Value>> {
-    one(db,"SELECT id,slug,name,description,public_contact,public_location,pickup,pickup_instructions,status,reason,version,created_at,updated_at
+    one(db,"SELECT id,slug,name,description,origin_area_id,public_contact,public_location,pickup,pickup_instructions,status,reason,version,created_at,updated_at
         FROM stores WHERE village_id=? AND owner_id=?",json!([village,user.id])).await
 }
 
@@ -13,7 +13,7 @@ pub async fn store_profile(db: &D1Database, village: &str, user: &User) -> ApiRe
     let Some(mut value) = own_store(db, village, user).await? else {
         return json_ok(Value::Null);
     };
-    value["areas"] = json!(rows(db,"SELECT d.area_id,d.fee_idr,a.name,a.active FROM store_delivery d JOIN areas a ON a.id=d.area_id
+    value["areas"] = json!(rows(db,"SELECT d.area_id,d.via_center,d.fee_idr,d.road_m,d.travel_min,d.per_km_idr,d.per_min_idr,a.name,a.active FROM store_delivery d JOIN areas a ON a.id=d.area_id
         WHERE d.store_id=? AND d.active=1 ORDER BY a.name",json!([value["id"]])).await?);
     json_ok(with_iso(value, &["created_at", "updated_at"]))
 }
@@ -83,13 +83,30 @@ pub async fn save_store(
         return Err(INVALID);
     }
     let area_entries = data["areas"].as_array().ok_or(INVALID)?;
-    if area_entries.len() > 20 || (!pickup && area_entries.is_empty()) {
+    if area_entries.len() > 100 || (!pickup && area_entries.is_empty()) {
         return Err(INVALID);
     }
     let mut areas = HashSet::new();
     for entry in area_entries {
         let area = require_id(text(entry, "area_id", 1, 80)?)?;
         integer(entry, "fee_idr", 0, pasar_domain::MAX_PRICE)?;
+        if !entry["road_m"].is_null() {
+            integer(entry, "road_m", 100, 100000)?;
+            integer(entry, "travel_min", 1, 360)?;
+            integer(entry, "per_km_idr", 0, 100000)?;
+            integer(entry, "per_min_idr", 0, 10000)?;
+        } else if ["travel_min", "per_km_idr", "per_min_idr"]
+            .iter()
+            .any(|key| !entry[key].is_null())
+        {
+            return Err(INVALID);
+        }
+        if let Some(flag) = entry.get("via_center") {
+            let via_center = flag.as_bool().ok_or(INVALID)?;
+            if via_center && entry["road_m"].is_null() {
+                return Err(INVALID);
+            }
+        }
         if !areas.insert(area) {
             return Err(INVALID);
         }
@@ -107,6 +124,27 @@ pub async fn save_store(
         return Err(INVALID);
     }
     let current = own_store(db, village, user).await?;
+    let origin = data
+        .get("origin_area_id")
+        .or_else(|| {
+            current
+                .as_ref()
+                .and_then(|store| store.get("origin_area_id"))
+        })
+        .unwrap_or(&Value::Null);
+    if !origin.is_null() {
+        let origin_id = require_id(origin.as_str().ok_or(INVALID)?)?;
+        let valid_origin = one(
+            db,
+            "SELECT a.id FROM areas a JOIN areas parent ON a.parent_area_id=parent.id
+             WHERE a.village_id=? AND a.id=? AND a.active=1 AND parent.bps_code='3326020013'",
+            json!([village, origin_id]),
+        )
+        .await?;
+        if valid_origin.is_none() {
+            return Err(INVALID);
+        }
+    }
     let command = id()?;
     let new_id;
     let store_id = match &current {
@@ -131,8 +169,8 @@ pub async fn save_store(
                 },
                 &store_id[..8]
             );
-            stmt(db,"INSERT INTO stores(id,village_id,owner_id,slug,name,description,public_contact,public_location,pickup,pickup_instructions,status,updated_at,created_at)
-              VALUES (?,?,?,?,?,?,?,?,?,?,'pending',?,?)",json!([store_id,village,user.id,slug,name,description,contact,location,pickup,instructions,time,time]))?
+            stmt(db,"INSERT INTO stores(id,village_id,owner_id,slug,name,description,public_contact,public_location,pickup,pickup_instructions,status,updated_at,created_at,origin_area_id)
+              VALUES (?,?,?,?,?,?,?,?,?,?,'pending',?,?,?)",json!([store_id,village,user.id,slug,name,description,contact,location,pickup,instructions,time,time,origin]))?
         }
         Some(store) => {
             let status = if applying { "rejected" } else { "active" };
@@ -142,9 +180,9 @@ pub async fn save_store(
             let next = if applying { "pending" } else { "active" };
             let version = integer(&data, "version", 1, i32::MAX.into())?;
             stmt(db,"UPDATE stores SET name=?1,description=?2,public_contact=?3,public_location=?4,pickup=?5,pickup_instructions=?6,
-                status=?7,reason=NULL,updated_at=?8,version=version+1
+                status=?7,reason=NULL,updated_at=?8,version=version+1,origin_area_id=?14
                 WHERE id=?9 AND village_id=?10 AND owner_id=?11 AND status=?12 AND version=?13",
-                json!([name,description,contact,location,pickup,instructions,next,time,store_id,village,user.id,status,version]))?
+                json!([name,description,contact,location,pickup,instructions,next,time,store_id,village,user.id,status,version,origin]))?
         }
         None => return Err(FORBIDDEN),
     };
@@ -157,17 +195,26 @@ pub async fn save_store(
             json!([store_id]),
         )?,
     ];
-    for entry in area_entries {
-        statements.push(stmt(
-            db,
-            "INSERT INTO store_delivery(village_id,store_id,area_id,fee_idr)
-            SELECT ?1,?2,id,?4 FROM areas WHERE village_id=?1 AND id=?3 AND active=1",
-            json!([village, store_id, entry["area_id"], entry["fee_idr"]]),
-        )?);
-        let area_guard = id()?;
-        statements.push(guard(db, &area_guard)?);
-        statements.push(unguard(db, &area_guard)?);
-    }
+    let area_guard = id()?;
+    statements.push(stmt(
+        db,
+        "INSERT INTO store_delivery(village_id,store_id,area_id,fee_idr,road_m,travel_min,per_km_idr,per_min_idr,via_center)
+        SELECT ?1,?2,a.id,j.value->>'fee_idr',j.value->>'road_m',j.value->>'travel_min',
+            coalesce(j.value->>'per_km_idr',0),coalesce(j.value->>'per_min_idr',0),
+            coalesce(j.value->>'via_center',0)
+        FROM json_each(?3) j JOIN areas a ON a.id=j.value->>'area_id'
+        LEFT JOIN lambanggelun_routes r ON r.origin_id=?4 AND r.destination_id=a.id
+        WHERE a.village_id=?1 AND a.active=1
+          AND (coalesce(j.value->>'via_center',0)=0
+               OR (r.road_m=j.value->>'road_m' AND r.travel_min=j.value->>'travel_min'))",
+        json!([village, store_id, data["areas"].to_string(), origin]),
+    )?);
+    statements.push(stmt(
+        db,
+        "INSERT INTO write_guards SELECT ?, CASE WHEN changes()=? THEN 1 ELSE 0 END",
+        json!([area_guard, area_entries.len()]),
+    )?);
+    statements.push(unguard(db, &area_guard)?);
     statements.push(unguard(db, &command)?);
     batch(db, statements).await?;
     store_profile(db, village, user).await
